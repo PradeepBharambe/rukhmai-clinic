@@ -1,0 +1,18 @@
+{
+  "name": "रुख्माई होमिओपॅथीक क्लिनीक",
+  "short_name": "रुख्माई क्लिनीक",
+  "description": "डॉ. प्रदीप दि. भारंबे (B.H.M.S.) — AI Homeopathic Case Analyzer & Library",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f0fdfa",
+  "theme_color": "#0f766e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

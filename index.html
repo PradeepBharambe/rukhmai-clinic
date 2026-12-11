@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="mr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#0f766e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="रुख्माई क्लिनीक">
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" type="image/svg+xml" href="./icon.svg">
+<title>रुख्माई होमिओपॅथीक क्लिनीक — AI Case Analyzer v3.0</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { font-family: 'Noto Sans Devanagari', 'Inter', sans-serif; background-color: #f0fdfa; color: #1e293b; }
+  .font-eng { font-family: 'Inter', sans-serif; }
+  .tab-active { border-bottom: 3px solid #0f766e; color: #0f766e; font-weight: 700; background-color: #f0fdfa; }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: white !important; }
+    .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+  }
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<!-- Header -->
+<header class="bg-gradient-to-r from-teal-800 via-teal-700 to-emerald-800 text-white shadow-lg sticky top-0 z-40">
+  <div class="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-xl bg-white/15 backdrop-blur flex items-center justify-center text-2xl font-bold border border-white/25 shadow-inner">
+        ⚕️
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-tight">रुख्माई होमिओपॅथीक क्लिनीक</h1>
+          <span class="text-[10px] bg-amber-400 text-slate-900 font-extrabold px-2 py-0.5 rounded-full">v3.0 App</span>
+        </div>
+        <p class="text-xs text-teal-100 font-medium">डॉ. प्रदीप दि. भारंबे (B.H.M.S.) • सकाळी ९ ते १ | संध्या. ५ ते ९ • 📞 9096737367</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-2 no-print">
+      <button type="button" onclick="loadSampleCase()" class="text-xs bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold px-3 py-1.5 rounded-lg shadow transition">
+        ✨ नमुना केस पहा
+      </button>
+      <button type="button" onclick="toggleSettingsModal()" class="text-xs bg-white/15 hover:bg-white/25 text-white font-semibold px-3 py-1.5 rounded-lg border border-white/20 transition flex items-center gap-1">
+        ⚙️ API Key
+      </button>
+    </div>
+  </div>
+
+  <!-- Navigation Tabs -->
+  <nav class="bg-white text-slate-600 border-b border-teal-100 shadow-sm no-print overflow-x-auto">
+    <div class="max-w-6xl mx-auto flex text-xs sm:text-sm whitespace-nowrap">
+      <button type="button" id="tab-new" onclick="switchTab('new')" class="tab-active px-4 py-3 flex items-center gap-1.5 transition">
+        🎙️ नवीन केस विश्लेषण
+      </button>
+      <button type="button" id="tab-library" onclick="switchTab('library')" class="px-4 py-3 flex items-center gap-1.5 hover:bg-slate-50 transition">
+        📚 माझी लायब्ररी (<span id="books-count">0</span>)
+      </button>
+      <button type="button" id="tab-followup" onclick="switchTab('followup')" class="px-4 py-3 flex items-center gap-1.5 hover:bg-slate-50 transition">
+        🔄 Smart Follow-up
+      </button>
+      <button type="button" id="tab-records" onclick="switchTab('records')" class="px-4 py-3 flex items-center gap-1.5 hover:bg-slate-50 transition">
+        📂 सेव्ह केसेस (<span id="saved-count">0</span>)
+      </button>
+      <button type="button" id="tab-offline" onclick="switchTab('offline')" class="px-4 py-3 flex items-center gap-1.5 hover:bg-slate-50 transition">
+        📴 Offline Queue (<span id="offline-count">0</span>)
+      </button>
+    </div>
+  </nav>
+</header>
+
+<!-- API Key Warning Banner -->
+<div id="api-banner" class="bg-amber-50 border-b border-amber-200 px-4 py-2 text-xs text-amber-900 flex items-center justify-between max-w-6xl mx-auto w-full no-print">
+  <span>🔑 ऑडिओ आणि AI विश्लेषणासाठी तुमची मोफत <b>Google Gemini API Key</b> सेट करा.</span>
+  <button type="button" onclick="toggleSettingsModal()" class="underline font-bold text-teal-800 ml-2">आत्ता सेट करा</button>
+</div>
+
+<!-- Main Container -->
+<main class="flex-1 max-w-6xl mx-auto w-full p-4 space-y-6">
+
+  <!-- TAB 1: NEW CASE ANALYSIS -->
+  <section id="view-new" class="space-y-5">
+    
+    <!-- Patient Basic Info -->
+    <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-4 sm:p-5 no-print">
+      <h2 class="text-base font-bold text-teal-900 mb-3 flex items-center gap-2">👤 रुग्णाची प्राथमिक माहिती</h2>
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <div class="sm:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">रुग्णाचे पूर्ण नाव *</label>
+          <input id="pt-name" type="text" placeholder="उदा. सौ. सुनीता पाटील" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">वय / लिंग</label>
+          <input id="pt-age" type="text" placeholder="उदा. 34 / स्त्री" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">मोबाईल (WhatsApp साठी)</label>
+          <input id="pt-phone" type="tel" placeholder="उदा. 9822XXXXXX" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:ring-2 focus:ring-teal-500 outline-none">
+        </div>
+      </div>
+    </div>
+
+    <!-- Audio / Text / Image / Case PDF Input Box -->
+    <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-4 sm:p-5 space-y-4 no-print">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-teal-900 flex items-center gap-2">🎧 ऑडिओ केस रेकॉर्ड / अपलोड करा</h2>
+        <div class="flex items-center gap-2">
+          <span id="lib-badge" class="text-xs px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 font-semibold">📚 लायब्ररी: 0 पुस्तके</span>
+          <span id="net-status" class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold">● Online</span>
+        </div>
+      </div>
+
+      <!-- Mic & File Upload Controls -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Live Mic Recorder -->
+        <div class="border-2 border-dashed border-teal-200 rounded-xl p-4 bg-teal-50/40 flex flex-col items-center justify-center text-center space-y-2">
+          <div id="mic-indicator" class="w-12 h-12 rounded-full bg-teal-100 text-teal-700 flex items-center justify-center text-2xl">🎙️</div>
+          <p class="text-xs font-semibold text-slate-700" id="rec-status">थेट माईकवरून रुग्णाचे संभाषण रेकॉर्ड करा</p>
+          <p class="text-sm font-mono font-bold text-teal-800" id="rec-timer">00:00</p>
+          <div class="flex gap-2">
+            <button type="button" id="btn-start-rec" onclick="startRecording()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold px-4 py-2 rounded-lg shadow transition">
+              ● रेकॉर्ड सुरू करा
+            </button>
+            <button type="button" id="btn-stop-rec" onclick="stopRecording()" disabled class="bg-slate-300 text-slate-600 text-xs font-bold px-4 py-2 rounded-lg transition cursor-not-allowed">
+              ⏹️ थांबवा
+            </button>
+          </div>
+        </div>
+
+        <!-- Audio File Upload -->
+        <div class="border-2 border-dashed border-sky-200 rounded-xl p-4 bg-sky-50/40 flex flex-col items-center justify-center text-center space-y-2">
+          <div class="w-12 h-12 rounded-full bg-sky-100 text-sky-700 flex items-center justify-center text-2xl">📁</div>
+          <p class="text-xs font-semibold text-slate-700">WhatsApp किंवा मोबाईलवरील ऑडिओ निवडा</p>
+          <p class="text-[11px] text-slate-500">(MP3, WAV, M4A, OGG, AAC समर्थित)</p>
+          <label class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-4 py-2 rounded-lg shadow cursor-pointer transition">
+            ऑडिओ फाईल निवडा
+            <input id="audio-file-input" type="file" accept="audio/*" onchange="handleAudioUpload(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <!-- Audio Preview Player -->
+      <div id="audio-preview-box" class="hidden bg-slate-100 rounded-xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs font-semibold text-slate-700">
+          <span>🎵 निवडलेला ऑडिओ:</span>
+          <span id="audio-file-name" class="text-teal-800 font-bold">recording.webm</span>
+        </div>
+        <audio id="audio-player" controls class="h-8 max-w-full"></audio>
+        <button type="button" onclick="clearAudio()" class="text-xs text-rose-600 font-bold hover:underline">काढा ✕</button>
+      </div>
+
+      <!-- Optional Case Notes, Photos & Direct Case PDF -->
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-2">
+        <div class="md:col-span-2">
+          <label class="block text-xs font-semibold text-slate-600 mb-1">अतिरिक्त केस नोट्स / निरीक्षण (किंवा ऑडिओ नसल्यास संपूर्ण केस येथे लिहा)</label>
+          <textarea id="case-notes" rows="3" placeholder="उदा. रुग्णाचे हावभाव, खास निरीक्षण, जुने रिपोर्ट्स किंवा संपूर्ण केस येथे लिहा..." class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-teal-500 outline-none"></textarea>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">क्लिनिकल फोटो जोडा</label>
+          <label class="border border-slate-300 rounded-xl p-2.5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-slate-50 h-[84px]">
+            <span class="text-lg">📷</span>
+            <span class="text-[11px] text-slate-600 font-medium">जीभ, त्वचा / रिपोर्ट फोटो</span>
+            <input id="photo-input" type="file" accept="image/*" multiple onchange="handlePhotoUpload(event)" class="hidden">
+          </label>
+          <div id="photo-thumbs" class="flex gap-1.5 mt-2 flex-wrap"></div>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">या केससाठी खास PDF जोडा</label>
+          <label class="border border-indigo-200 bg-indigo-50/40 rounded-xl p-2.5 flex flex-col items-center justify-center text-center cursor-pointer hover:bg-indigo-50 h-[84px]">
+            <span class="text-lg">📄</span>
+            <span class="text-[11px] text-indigo-800 font-medium" id="case-pdf-label">विशिष्ट पुस्तक PDF निवडा</span>
+            <input id="case-pdf-input" type="file" accept="application/pdf" onchange="handleCasePdfUpload(event)" class="hidden">
+          </label>
+          <button type="button" id="btn-clear-case-pdf" onclick="clearCasePdf()" class="hidden text-[11px] text-rose-600 font-bold mt-1 hover:underline">PDF काढा ✕</button>
+        </div>
+      </div>
+
+      <!-- Library Search Toggle & Action Buttons -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100">
+        <label class="flex items-center gap-2 text-xs font-semibold text-teal-900 cursor-pointer">
+          <input id="use-library-chk" type="checkbox" checked class="w-4 h-4 accent-teal-700 rounded">
+          <span>📚 माझ्या सेव्ह केलेल्या PDF लायब्ररीमधून संदर्भ शोधा</span>
+        </label>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-analyze" onclick="analyzeCase()" class="bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white font-bold px-6 py-3 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm">
+            🧠 AI केस विश्लेषण सुरू करा
+          </button>
+          <button type="button" onclick="saveToOfflineQueue()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold px-4 py-3 rounded-xl text-xs border border-slate-300 transition">
+            📴 Offline Queue
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading Indicator -->
+      <div id="loading-box" class="hidden bg-teal-50 border border-teal-200 rounded-xl p-4 flex items-center gap-3">
+        <div class="animate-spin rounded-full h-6 w-6 border-b-2 border-teal-700"></div>
+        <div>
+          <p class="text-sm font-bold text-teal-900" id="loading-title">AI ऑडिओ आणि संदर्भ पुस्तकांचे विश्लेषण करत आहे...</p>
+          <p class="text-xs text-teal-700">Mind Method, 8-Box Sensation, तुमची लायब्ररी पुस्तके आणि Differential Remedies तपासले जात आहेत.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ANALYSIS RESULT SECTION -->
+    <div id="analysis-result" class="hidden space-y-5">
+      
+      <!-- Print Letterhead -->
+      <div class="bg-white rounded-2xl shadow-sm border border-teal-200 p-5 print-card">
+        <div class="border-b-2 border-teal-700 pb-3 mb-4 flex flex-wrap justify-between items-end gap-2">
+          <div>
+            <h2 class="text-xl font-extrabold text-teal-900">रुख्माई होमिओपॅथीक क्लिनीक</h2>
+            <p class="text-xs font-semibold text-slate-600">डॉ. प्रदीप दि. भारंबे (B.H.M.S.) • वेळ: सकाळी ९ ते १ | संध्या. ५ ते ९ • मो. 9096737367</p>
+          </div>
+          <div class="text-right text-xs text-slate-600">
+            <p><b>रुग्ण:</b> <span id="res-pt-name">-</span> (<span id="res-pt-age">-</span>)</p>
+            <p><b>तारीख:</b> <span id="res-date">-</span></p>
+          </div>
+        </div>
+
+        <!-- 1. Transcript & Chief Complaints -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+          <div class="bg-slate-50 rounded-xl p-4 border border-slate-200">
+            <h3 class="text-sm font-bold text-slate-800 mb-2">📝 संभाषण सारांश (Transcript Summary)</h3>
+            <p id="res-transcript" class="text-xs sm:text-sm text-slate-700 leading-relaxed whitespace-pre-line"></p>
+          </div>
+          <div class="bg-rose-50/60 rounded-xl p-4 border border-rose-200">
+            <h3 class="text-sm font-bold text-rose-900 mb-2">🩺 मुख्य तक्रारी व मॉडॅलिटीज (Chief Complaints)</h3>
+            <p id="res-complaints" class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+          </div>
+        </div>
+
+        <!-- 2. Mind Method & 8-Box Analysis -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+          <div class="bg-indigo-50/70 rounded-xl p-4 border border-indigo-200">
+            <h3 class="text-sm font-bold text-indigo-900 mb-2">🧠 Mind Method व मानसिक विश्लेषण (ROH)</h3>
+            <p id="res-mind" class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+          </div>
+          <div class="bg-amber-50/70 rounded-xl p-4 border border-amber-200">
+            <h3 class="text-sm font-bold text-amber-900 mb-2">📦 8-Box Method, Kingdom व Miasm</h3>
+            <p id="res-8box" class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+          </div>
+        </div>
+
+        <!-- 3. Physical Generals & Thermal -->
+        <div class="bg-emerald-50/60 rounded-xl p-4 border border-emerald-200 mb-5">
+          <h3 class="text-sm font-bold text-emerald-900 mb-2">🌡️ Physical Generals व Thermal State</h3>
+          <p id="res-physical" class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line"></p>
+        </div>
+
+        <!-- 4. Verbatim to Synthesis Rubrics Mapping -->
+        <div class="bg-white rounded-xl border border-teal-200 overflow-hidden mb-5">
+          <div class="bg-teal-800 text-white px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold">📖 Verbatim वाक्ये &rarr; Synthesis Repertory Rubrics</h3>
+            <button type="button" onclick="copyAllRubrics()" class="no-print text-xs bg-white text-teal-900 font-bold px-3 py-1 rounded-lg hover:bg-teal-50 transition">
+              📋 Radar 10.0 साठी सर्व Rubrics कॉपी करा
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-teal-50 text-teal-900 border-b border-teal-200">
+                  <th class="p-3 font-bold">रुग्णाचे नेमके शब्द / रूपक (Verbatim)</th>
+                  <th class="p-3 font-bold font-eng">Synthesis Repertory Rubric</th>
+                  <th class="p-3 font-bold">अर्थ / स्पष्टीकरण</th>
+                </tr>
+              </thead>
+              <tbody id="res-rubrics-table" class="divide-y divide-slate-200"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- 5. Differential Remedies -->
+        <div class="bg-purple-50/60 rounded-xl p-4 border border-purple-200 mb-5">
+          <h3 class="text-sm font-bold text-purple-900 mb-2">💊 Differential Remedies व संभाव्य पोटन्सी</h3>
+          <div id="res-remedies" class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line"></div>
+        </div>
+
+        <!-- 6. Book References & Citations from User's PDF Library -->
+        <div class="bg-cyan-50/70 rounded-xl p-4 border border-cyan-300 mb-5">
+          <h3 class="text-sm font-bold text-cyan-950 mb-2 flex items-center gap-1.5">📚 तुमच्या संदर्भ पुस्तकांमधील पुरावे (Book References & Citations)</h3>
+          <div id="res-book-refs" class="text-xs sm:text-sm text-slate-800 leading-relaxed whitespace-pre-line"></div>
+        </div>
+
+        <!-- 7. Doctor's Final Prescription & Actions -->
+        <div class="bg-slate-50 rounded-xl p-4 border border-slate-300 space-y-3">
+          <h3 class="text-sm font-bold text-slate-900">✍️ डॉक्टरांचे अंतिम प्रिस्क्रिप्शन व सूचना</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">निवडलेले औषध व पोटन्सी</label>
+              <input id="rx-remedy" type="text" placeholder="उदा. Natrum Mur 200 (3 doses)" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">पुढील फॉलो-अप तारीख</label>
+              <input id="rx-next-date" type="date" class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">औषध घेण्याची पद्धत व पथ्य</label>
+              <input id="rx-instructions" type="text" value="सकाळी उपाशीपोटी ४ गोळ्या जिभेवर ठेवणे. कॉफी, कांदा, लसूण टाळावे." class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm bg-white">
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 pt-2 no-print">
+            <button type="button" onclick="saveCurrentCase()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
+              💾 केस सेव्ह करा (Save Case)
+            </button>
+            <button type="button" onclick="sendWhatsAppInstructions()" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
+              📲 रुग्णाला WhatsApp वर सूचना पाठवा
+            </button>
+            <button type="button" onclick="window.print()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow transition">
+              🖨️ प्रिंट / PDF काढा
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 2: SMART REFERENCE BOOKS LIBRARY (INDEXEDDB) -->
+  <section id="view-library" class="hidden space-y-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b pb-3">
+        <div>
+          <h2 class="text-base font-bold text-teal-900">📚 माझी होमिओपॅथी संदर्भ लायब्ररी (PDF Books Indexing)</h2>
+          <p class="text-xs text-slate-600 mt-0.5">तुमची ४०–५० PDF पुस्तके येथे अपलोड करा. अ‍ॅप त्यातील मजकूर तुमच्या फोन/ब्राउझरमध्ये कायमस्वरूपी साठवून ठेवेल आणि प्रत्येक केसवेळी त्यातून नेमके उतारे शोधेल.</p>
+        </div>
+      </div>
+
+      <!-- Upload Box -->
+      <div class="bg-teal-50/60 border border-teal-200 rounded-xl p-4 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+          <div>
+            <label class="block text-xs font-bold text-teal-900 mb-1">१. पुस्तकाची पद्धत (Category) निवडा:</label>
+            <select id="book-category" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm bg-white font-semibold">
+              <option value="Mind Method (Sehgal / ROH)">🧠 Mind Method (Sehgal / ROH)</option>
+              <option value="8-Box / Sensation (Sankaran)">📦 8-Box / Sensation (Sankaran)</option>
+              <option value="Classical Materia Medica / Repertory">📖 Classical Materia Medica / Repertory</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold text-teal-900 mb-1">२. PDF पुस्तके निवडा (एकाच वेळी अनेक PDF निवडू शकता):</label>
+            <label class="w-full bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow cursor-pointer flex items-center justify-center gap-2 transition">
+              📥 PDF पुस्तके अपलोड व इंडेक्स करा
+              <input id="library-pdf-input" type="file" accept="application/pdf" multiple onchange="handleLibraryPdfUpload(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div id="pdf-progress-box" class="hidden space-y-1.5 pt-2">
+          <div class="flex justify-between text-xs font-bold text-teal-900">
+            <span id="pdf-progress-text">पुस्तक वाचले जात आहे...</span>
+            <span id="pdf-progress-pct">0%</span>
+          </div>
+          <div class="w-full bg-teal-200 rounded-full h-2.5 overflow-hidden">
+            <div id="pdf-progress-bar" class="bg-teal-700 h-2.5 rounded-full transition-all" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter & Books List -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+        <input id="search-books" type="text" oninput="renderLibraryBooks()" placeholder="🔍 पुस्तकाचे नाव किंवा विषयावरून शोधा..." class="flex-1 min-w-[200px] rounded-xl border border-slate-300 px-3 py-2 text-sm">
+        <select id="filter-book-cat" onchange="renderLibraryBooks()" class="rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold bg-white">
+          <option value="ALL">सर्व पद्धती (All Categories)</option>
+          <option value="Mind Method (Sehgal / ROH)">🧠 Mind Method</option>
+          <option value="8-Box / Sensation (Sankaran)">📦 8-Box / Sensation</option>
+          <option value="Classical Materia Medica / Repertory">📖 Classical Materia Medica</option>
+        </select>
+      </div>
+
+      <div id="library-books-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SMART FOLLOW-UP ENGINE -->
+  <section id="view-followup" class="hidden space-y-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-5 space-y-4">
+      <h2 class="text-base font-bold text-teal-900">🔄 Smart Follow-up व Kent's 12 Observations विश्लेषण</h2>
+      <p class="text-xs text-slate-600">जुनी सेव्ह केलेली केस निवडा आणि रुग्णाची आजची स्थिती लिहा — AI जुन्या केसशी तुलना करून पुढे Placebo (SL) द्यावे की पोटन्सी वाढवावी हे सांगेल.</p>
+      
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">जुनी केस निवडा *</label>
+          <select id="fu-case-select" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
+            <option value="">-- सेव्ह केलेली केस निवडा --</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">आजची फॉलो-अप लक्षणे / बदल *</label>
+          <textarea id="fu-notes" rows="3" placeholder="उदा. झोप आणि भूक सुधारली आहे, पण त्वचेची खाज थोडी वाढली आहे..." class="w-full rounded-xl border border-slate-300 p-3 text-sm"></textarea>
+        </div>
+      </div>
+
+      <button type="button" onclick="analyzeFollowUp()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-5 py-2.5 rounded-xl shadow transition">
+        🔍 Follow-up मूल्यांकन करा
+      </button>
+
+      <div id="fu-result" class="hidden bg-teal-50 border border-teal-200 rounded-xl p-4 text-sm text-slate-800 whitespace-pre-line leading-relaxed"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: SAVED RECORDS & BACKUP -->
+  <section id="view-records" class="hidden space-y-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-base font-bold text-teal-900">📂 क्लिनिक केस रेकॉर्ड्स</h2>
+        <div class="flex gap-2">
+          <button type="button" onclick="exportBackupJSON()" class="bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold px-3 py-2 rounded-lg">
+            ⬇️ डेटा बॅकअप (JSON)
+          </button>
+          <label class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer">
+            ⬆️ रिस्टोर (Import)
+            <input type="file" accept=".json" onchange="importBackupJSON(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+
+      <input id="search-records" type="text" oninput="renderSavedCases()" placeholder="🔍 रुग्णाचे नाव, तक्रार किंवा औषधावरून शोधा..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+
+      <div id="saved-cases-list" class="space-y-3"></div>
+    </div>
+  </section>
+
+  <!-- TAB 5: OFFLINE QUEUE -->
+  <section id="view-offline" class="hidden space-y-5">
+    <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-5 space-y-4">
+      <h2 class="text-base font-bold text-teal-900">📴 Offline Queue (इंटरनेट नसताना सेव्ह केलेल्या केसेस)</h2>
+      <p class="text-xs text-slate-600">क्लिनिकमध्ये नेटवर्क नसताना रेकॉर्ड केलेले ऑडिओ येथे सुरक्षित राहतात. इंटरनेट आल्यावर एका क्लिकवर त्यांचे विश्लेषण करा.</p>
+      <div id="offline-list" class="space-y-3"></div>
+    </div>
+  </section>
+
+</main>
+
+<!-- Settings Modal (API Key) -->
+<div id="settings-modal" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-2xl">
+    <div class="flex justify-between items-center border-b pb-2">
+      <h3 class="text-base font-bold text-teal-900">🔑 Google Gemini API Key सेटिंग्ज</h3>
+      <button type="button" onclick="toggleSettingsModal()" class="text-slate-500 hover:text-slate-800 font-bold text-lg px-2">✕</button>
+    </div>
+    <p class="text-xs text-slate-600 leading-relaxed">
+      तुमचा डेटा पूर्णपणे खाजगी राहण्यासाठी ही Key फक्त तुमच्या मोबाईल/ब्राउझरमध्ये सेव्ह राहते. मोफत Key मिळवण्यासाठी <a href="https://aistudio.google.com/app/apikey" target="_blank" class="text-teal-700 underline font-bold">Google AI Studio</a> ला भेट द्या.
+    </p>
+    <div>
+      <label class="block text-xs font-bold text-slate-700 mb-1">Gemini API Key पेस्ट करा:</label>
+      <input id="api-key-input" type="text" placeholder="AIzaSy..." class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm font-eng">
+    </div>
+    <div class="flex justify-end gap-2 pt-2">
+      <button type="button" onclick="toggleSettingsModal()" class="px-4 py-2 text-xs font-semibold text-slate-600">रद्द करा</button>
+      <button type="button" onclick="saveApiKey()" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-5 py-2 rounded-xl">सेव्ह करा</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// Register Service Worker for Standalone PWA
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js').catch(function() {});
+  });
+}
+
+// Configure PDF.js Worker
+if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+
+// State Variables
+var mediaRecorder = null;
+var audioChunks = [];
+var recInterval = null;
+var recSeconds = 0;
+var currentAudioBase64 = null;
+var currentAudioMime = null;
+var currentPhotos = [];
+var currentCasePdfBase64 = null;
+var currentCasePdfName = null;
+var lastAnalysisData = null;
+var dbInstance = null;
+
+// IndexedDB Setup for Storing 40-50 Reference Books
+function initIndexedDB() {
+  return new Promise(function(resolve, reject) {
+    var request = indexedDB.open('RukhmaiHomeoLibraryDB', 1);
+    request.onupgradeneeded = function(e) {
+      var db = e.target.result;
+      if (!db.objectStoreNames.contains('books')) {
+        db.createObjectStore('books', { keyPath: 'id', autoIncrement: true });
+      }
+    };
+    request.onsuccess = function(e) {
+      dbInstance = e.target.result;
+      resolve(dbInstance);
+    };
+    request.onerror = function(e) {
+      reject(e.target.error);
+    };
+  });
+}
+
+function getAllBooksFromDB() {
+  return new Promise(function(resolve) {
+    if (!dbInstance) return resolve([]);
+    var tx = dbInstance.transaction('books', 'readonly');
+    var store = tx.objectStore('books');
+    var req = store.getAll();
+    req.onsuccess = function() { resolve(req.result || []); };
+    req.onerror = function() { resolve([]); };
+  });
+}
+
+function addBookToDB(bookObj) {
+  return new Promise(function(resolve, reject) {
+    var tx = dbInstance.transaction('books', 'readwrite');
+    var store = tx.objectStore('books');
+    var req = store.add(bookObj);
+    req.onsuccess = function() { resolve(req.result); };
+    req.onerror = function() { reject(req.error); };
+  });
+}
+
+function deleteBookFromDB(id) {
+  return new Promise(function(resolve) {
+    var tx = dbInstance.transaction('books', 'readwrite');
+    var store = tx.objectStore('books');
+    store.delete(id);
+    tx.oncomplete = function() { resolve(); };
+  });
+}
+
+// Init App
+window.addEventListener('DOMContentLoaded', async function() {
+  checkApiKey();
+  await initIndexedDB();
+  await renderLibraryBooks();
+  renderSavedCases();
+  renderOfflineQueue();
+  updateOnlineStatus();
+  window.addEventListener('online', updateOnlineStatus);
+  window.addEventListener('offline', updateOnlineStatus);
+});
+
+function updateOnlineStatus() {
+  var el = document.getElementById('net-status');
+  if (!el) return;
+  if (navigator.onLine) {
+    el.textContent = '● Online';
+    el.className = 'text-xs px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold';
+  } else {
+    el.textContent = '● Offline';
+    el.className = 'text-xs px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800 font-semibold';
+  }
+}
+
+function checkApiKey() {
+  var key = localStorage.getItem('rukhmai_gemini_key');
+  var banner = document.getElementById('api-banner');
+  if (key && key.trim().length > 10) {
+    banner.classList.add('hidden');
+    document.getElementById('api-key-input').value = key;
+  } else {
+    banner.classList.remove('hidden');
+  }
+}
+
+function toggleSettingsModal() {
+  document.getElementById('settings-modal').classList.toggle('hidden');
+}
+
+function saveApiKey() {
+  var val = document.getElementById('api-key-input').value.trim();
+  if (!val) {
+    alert('कृपया वैध API Key टाका.');
+    return;
+  }
+  localStorage.setItem('rukhmai_gemini_key', val);
+  checkApiKey();
+  toggleSettingsModal();
+  alert('API Key यशस्वीरित्या सेव्ह झाली!');
+}
+
+function switchTab(tab) {
+  ['new', 'library', 'followup', 'records', 'offline'].forEach(function(t) {
+    document.getElementById('view-' + t).classList.add('hidden');
+    document.getElementById('tab-' + t).classList.remove('tab-active');
+  });
+  document.getElementById('view-' + tab).classList.remove('hidden');
+  document.getElementById('tab-' + tab).classList.add('tab-active');
+  if (tab === 'library') renderLibraryBooks();
+  if (tab === 'followup') populateFollowUpDropdown();
+  if (tab === 'records') renderSavedCases();
+  if (tab === 'offline') renderOfflineQueue();
+}
+
+// PDF Library Indexing Logic
+async function handleLibraryPdfUpload(e) {
+  var files = Array.from(e.target.files);
+  if (!files.length) return;
+  if (!window.pdfjsLib) {
+    alert('PDF वाचक लायब्ररी लोड होत आहे, कृपया इंटरनेट तपासा आणि पुन्हा प्रयत्न करा.');
+    return;
+  }
+
+  var category = document.getElementById('book-category').value;
+  var progBox = document.getElementById('pdf-progress-box');
+  var progText = document.getElementById('pdf-progress-text');
+  var progPct = document.getElementById('pdf-progress-pct');
+  var progBar = document.getElementById('pdf-progress-bar');
+  progBox.classList.remove('hidden');
+
+  for (var fIdx = 0; fIdx < files.length; fIdx++) {
+    var file = files[fIdx];
+    try {
+      var arrayBuffer = await file.arrayBuffer();
+      var pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+      var totalPages = pdf.numPages;
+      var pagesData = [];
+
+      for (var p = 1; p <= totalPages; p++) {
+        var page = await pdf.getPage(p);
+        var textContent = await page.getTextContent();
+        var pageStr = textContent.items.map(function(it) { return it.str; }).join(' ').replace(/\s+/g, ' ').trim();
+        if (pageStr.length > 20) {
+          pagesData.push({ page: p, text: pageStr });
+        }
+        if (p % 5 === 0 || p === totalPages) {
+          var pct = Math.round((p / totalPages) * 100);
+          progText.textContent = 'वाचत आहे (' + (fIdx + 1) + '/' + files.length + '): ' + file.name + ' (पान ' + p + '/' + totalPages + ')';
+          progPct.textContent = pct + '%';
+          progBar.style.width = pct + '%';
+        }
+      }
+
+      await addBookToDB({
+        title: file.name.replace(/\.pdf$/i, ''),
+        category: category,
+        totalPages: totalPages,
+        indexedPages: pagesData.length,
+        addedDate: new Date().toLocaleDateString('mr-IN'),
+        pages: pagesData
+      });
+    } catch (err) {
+      alert('पुस्तक "' + file.name + '" वाचताना त्रुटी आली: ' + err.message);
+    }
+  }
+
+  progBox.classList.add('hidden');
+  e.target.value = '';
+  await renderLibraryBooks();
+  alert('✅ निवडलेली पुस्तके लायब्ररीत यशस्वीरित्या इंडेक्स झाली!');
+}
+
+async function renderLibraryBooks() {
+  var books = await getAllBooksFromDB();
+  document.getElementById('books-count').textContent = books.length;
+  var libBadge = document.getElementById('lib-badge');
+  if (libBadge) libBadge.textContent = '📚 लायब्ररी: ' + books.length + ' पुस्तके';
+
+  var q = (document.getElementById('search-books')?.value || '').toLowerCase();
+  var catFilter = document.getElementById('filter-book-cat')?.value || 'ALL';
+
+  var filtered = books.filter(function(b) {
+    var matchName = b.title.toLowerCase().includes(q);
+    var matchCat = (catFilter === 'ALL') || (b.category === catFilter);
+    return matchName && matchCat;
+  });
+
+  var list = document.getElementById('library-books-list');
+  if (!list) return;
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="col-span-2 text-center py-8 text-xs text-slate-500 border border-dashed rounded-xl">अद्याप कोणतेही संदर्भ पुस्तक अपलोड केलेले नाही. वरून तुमची PDF पुस्तके जोडा.</div>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(function(b) {
+    var badgeColor = b.category.indexOf('Mind') !== -1 ? 'bg-indigo-100 text-indigo-800' :
+                     (b.category.indexOf('8-Box') !== -1 ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-800');
+    return '<div class="border border-slate-200 rounded-xl p-3.5 bg-slate-50/70 flex justify-between items-start gap-2">' +
+      '<div>' +
+        '<span class="inline-block text-[10px] font-bold px-2 py-0.5 rounded-full ' + badgeColor + ' mb-1">' + b.category + '</span>' +
+        '<h4 class="font-bold text-sm text-slate-900">' + b.title + '</h4>' +
+        '<p class="text-[11px] text-slate-500 mt-0.5">एकूण पाने: ' + b.totalPages + ' (मजकूर पाने: ' + b.indexedPages + ') • ' + b.addedDate + '</p>' +
+      '</div>' +
+      '<button type="button" onclick="removeBook(' + b.id + ')" class="text-xs bg-rose-100 hover:bg-rose-200 text-rose-700 font-bold px-2.5 py-1 rounded-lg">हटवा</button>' +
+    '</div>';
+  }).join('');
+}
+
+async function removeBook(id) {
+  if (!confirm('हे पुस्तक लायब्ररीमधून काढायचे का?')) return;
+  await deleteBookFromDB(id);
+  await renderLibraryBooks();
+}
+
+// Smart Keyword Retrieval from User's 40-50 Indexed Books
+async function searchRelevantBookExcerpts(queryText) {
+  var books = await getAllBooksFromDB();
+  if (!books || books.length === 0) return '';
+
+  var stopWords = ['this', 'that', 'with', 'from', 'have', 'patient', 'case', 'feels', 'like', 'want', 'very', 'much', 'when', 'after', 'before', 'आहे', 'नाही', 'होते', 'वाटते', 'खूप', 'मला', 'त्याला', 'तिला'];
+  var words = queryText.toLowerCase().replace(/[^a-z0-9\u0900-\u097F\s]/g, ' ').split(/\s+/).filter(function(w) {
+    return w.length >= 4 && stopWords.indexOf(w) === -1;
+  });
+  var uniqueKeywords = Array.from(new Set(words)).slice(0, 25);
+  if (uniqueKeywords.length === 0) return '';
+
+  var scoredMatches = [];
+  books.forEach(function(book) {
+    (book.pages || []).forEach(function(pg) {
+      var lowerText = pg.text.toLowerCase();
+      var score = 0;
+      uniqueKeywords.forEach(function(kw) {
+        if (lowerText.indexOf(kw) !== -1) score++;
+      });
+      if (score >= 2) {
+        scoredMatches.push({
+          score: score,
+          bookTitle: book.title,
+          category: book.category,
+          page: pg.page,
+          snippet: pg.text.slice(0, 750)
+        });
+      }
+    });
+  });
+
+  scoredMatches.sort(function(a, b) { return b.score - a.score; });
+  var topMatches = scoredMatches.slice(0, 12);
+  if (topMatches.length === 0) return '';
+
+  return topMatches.map(function(m, i) {
+    return '[Ref ' + (i + 1) + ' | Book: "' + m.bookTitle + '" (' + m.category + ') | Page ' + m.page + ']: ' + m.snippet;
+  }).join('\n\n');
+}
+
+// Live Mic Recording
+async function startRecording() {
+  try {
+    var stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    mediaRecorder = new MediaRecorder(stream);
+    audioChunks = [];
+    mediaRecorder.ondataavailable = function(e) { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = function() {
+      var blob = new Blob(audioChunks, { type: 'audio/webm' });
+      var reader = new FileReader();
+      reader.onloadend = function() {
+        currentAudioBase64 = reader.result.split(',')[1];
+        currentAudioMime = 'audio/webm';
+        showAudioPreview(URL.createObjectURL(blob), 'Live_Recording.webm');
+      };
+      reader.readAsDataURL(blob);
+      stream.getTracks().forEach(function(track) { track.stop(); });
+    };
+    mediaRecorder.start();
+    recSeconds = 0;
+    document.getElementById('rec-status').textContent = '🔴 रेकॉर्डिंग सुरू आहे... बोला';
+    document.getElementById('mic-indicator').classList.add('animate-pulse', 'bg-rose-100', 'text-rose-600');
+    document.getElementById('btn-start-rec').disabled = true;
+    document.getElementById('btn-stop-rec').disabled = false;
+    document.getElementById('btn-stop-rec').className = 'bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold px-4 py-2 rounded-lg shadow transition';
+    recInterval = setInterval(function() {
+      recSeconds++;
+      var m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+      var s = String(recSeconds % 60).padStart(2, '0');
+      document.getElementById('rec-timer').textContent = m + ':' + s;
+    }, 1000);
+  } catch (err) {
+    alert('माईक सुरू करता आला नाही. कृपया ब्राउझरला Microphone परवानगी द्या. (' + err.message + ')');
+  }
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+    mediaRecorder.stop();
+  }
+  clearInterval(recInterval);
+  document.getElementById('rec-status').textContent = '✅ रेकॉर्डिंग पूर्ण झाले';
+  document.getElementById('mic-indicator').classList.remove('animate-pulse', 'bg-rose-100', 'text-rose-600');
+  document.getElementById('btn-start-rec').disabled = false;
+  document.getElementById('btn-stop-rec').disabled = true;
+  document.getElementById('btn-stop-rec').className = 'bg-slate-300 text-slate-600 text-xs font-bold px-4 py-2 rounded-lg cursor-not-allowed';
+}
+
+function handleAudioUpload(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onloadend = function() {
+    currentAudioBase64 = reader.result.split(',')[1];
+    currentAudioMime = file.type || 'audio/mp3';
+    showAudioPreview(URL.createObjectURL(file), file.name);
+  };
+  reader.readAsDataURL(file);
+}
+
+function showAudioPreview(url, name) {
+  document.getElementById('audio-preview-box').classList.remove('hidden');
+  document.getElementById('audio-file-name').textContent = name;
+  document.getElementById('audio-player').src = url;
+}
+
+function clearAudio() {
+  currentAudioBase64 = null;
+  currentAudioMime = null;
+  document.getElementById('audio-preview-box').classList.add('hidden');
+  document.getElementById('audio-player').src = '';
+  document.getElementById('audio-file-input').value = '';
+}
+
+function handlePhotoUpload(e) {
+  var files = Array.from(e.target.files);
+  files.forEach(function(file) {
+    var reader = new FileReader();
+    reader.onloadend = function() {
+      currentPhotos.push({
+        base64: reader.result.split(',')[1],
+        mime: file.type,
+        dataUrl: reader.result
+      });
+      renderPhotoThumbs();
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function renderPhotoThumbs() {
+  var box = document.getElementById('photo-thumbs');
+  box.innerHTML = currentPhotos.map(function(p, idx) {
+    return '<div class="relative w-12 h-12 rounded-lg overflow-hidden border">' +
+      '<img src="' + p.dataUrl + '" class="w-full h-full object-cover">' +
+      '<button type="button" onclick="currentPhotos.splice(' + idx + ',1);renderPhotoThumbs()" class="absolute top-0 right-0 bg-rose-600 text-white text-[10px] px-1">✕</button>' +
+    '</div>';
+  }).join('');
+}
+
+function handleCasePdfUpload(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onloadend = function() {
+    currentCasePdfBase64 = reader.result.split(',')[1];
+    currentCasePdfName = file.name;
+    document.getElementById('case-pdf-label').textContent = '📄 ' + file.name.slice(0, 18) + '...';
+    document.getElementById('btn-clear-case-pdf').classList.remove('hidden');
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearCasePdf() {
+  currentCasePdfBase64 = null;
+  currentCasePdfName = null;
+  document.getElementById('case-pdf-label').textContent = 'विशिष्ट पुस्तक PDF निवडा';
+  document.getElementById('btn-clear-case-pdf').classList.add('hidden');
+  document.getElementById('case-pdf-input').value = '';
+}
+
+// AI Analysis via Gemini API + Library Retrieval
+async function analyzeCase() {
+  var apiKey = localStorage.getItem('rukhmai_gemini_key');
+  if (!apiKey) {
+    toggleSettingsModal();
+    alert('कृपया आधी तुमची Google Gemini API Key टाका.');
+    return;
+  }
+
+  var notes = document.getElementById('case-notes').value.trim();
+  if (!currentAudioBase64 && !notes) {
+    alert('कृपया ऑडिओ रेकॉर्ड करा, ऑडिओ फाईल निवडा किंवा केस नोट्स लिहा.');
+    return;
+  }
+
+  var ptName = document.getElementById('pt-name').value.trim() || 'अज्ञात रुग्ण';
+  var ptAge = document.getElementById('pt-age').value.trim() || '-';
+  var useLib = document.getElementById('use-library-chk').checked;
+
+  document.getElementById('loading-box').classList.remove('hidden');
+  document.getElementById('btn-analyze').disabled = true;
+
+  try {
+    var bookExcerpts = '';
+    if (useLib) {
+      document.getElementById('loading-title').textContent = '📚 तुमच्या लायब्ररी पुस्तकांमधून संदर्भ शोधले जात आहेत...';
+      bookExcerpts = await searchRelevantBookExcerpts(notes + ' ' + ptName);
+    }
+
+    document.getElementById('loading-title').textContent = '🧠 AI सखोल होमिओपॅथी विश्लेषण करत आहे...';
+
+    var promptText = 'You are an expert classical & modern homeopathic clinical assistant for Dr. Pradeep Di. Bharambe (B.H.M.S.) at Rukhmai Homeopathic Clinic.\n' +
+      'Analyze the provided patient audio recording, clinical notes, images, and attached reference books thoroughly using:\n' +
+      '1. Dr. Sehgal\'s Mind Method (ROH - Revolutionized Homeopathy, exact patient words/metaphors).\n' +
+      '2. Dr. Rajan Sankaran\'s 8-Box Method, Sensation, Kingdom (Plant/Mineral/Animal), and Miasm (Psora, Sycosis, Syphilis, Tubercular, Cancer, etc.).\n' +
+      '3. Classical Materia Medica & Synthesis Repertory Rubrics (exact verifiable English rubrics suitable for Radar 10.0).\n\n' +
+      (bookExcerpts ? 'IMPORTANT — Below are relevant excerpts retrieved from the Doctor\'s personal PDF Reference Library. Prioritize and cite these exact book titles and page numbers in your analysis:\n' + bookExcerpts + '\n\n' : '') +
+      'Return ONLY a valid JSON object (no markdown fences) with this exact structure:\n' +
+      '{\n' +
+      '  "transcript_summary": "Detailed Marathi summary of what the patient said",\n' +
+      '  "chief_complaints": "Location, Sensation, Modalities (<, >), Concomitants in Marathi",\n' +
+      '  "mind_analysis": "Mind Method (ROH) core state, emotions, delusions, metaphors in Marathi",\n' +
+      '  "eight_box_analysis": "Sensation, Passive/Active/Compensated reaction, Kingdom & Dominant Miasm in Marathi",\n' +
+      '  "physical_generals": "Appetite, Thirst, Sweat, Sleep, Dreams, Cravings/Aversions, Thermal state in Marathi",\n' +
+      '  "verbatim_rubrics": [\n' +
+      '    {\n' +
+      '      "verbatim": "Exact Marathi phrase spoken by patient",\n' +
+      '      "rubric": "EXACT ENGLISH SYNTHESIS REPERTORY RUBRIC",\n' +
+      '      "explanation": "Brief Marathi justification"\n' +
+      '    }\n' +
+      '  ],\n' +
+      '  "differential_remedies": "Top 3-4 remedies with comparative reasoning and suggested potency (30/200/1M/LM) in Marathi",\n' +
+      '  "book_references": "Specific citations, quotes, and page references from the provided PDF books / library supporting the remedy selection in Marathi"\n' +
+      '}\n' +
+      'Patient Name: ' + ptName + ', Age/Gender: ' + ptAge + '. Additional Notes: ' + notes;
+
+    var parts = [{ text: promptText }];
+    if (currentAudioBase64) {
+      parts.push({ inline_data: { mime_type: currentAudioMime, data: currentAudioBase64 } });
+    }
+    if (currentCasePdfBase64) {
+      parts.push({ inline_data: { mime_type: 'application/pdf', data: currentCasePdfBase64 } });
+    }
+    currentPhotos.forEach(function(p) {
+      parts.push({ inline_data: { mime_type: p.mime, data: p.base64 } });
+    });
+
+    var response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: parts }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+
+    var data = await response.json();
+    if (data.error) throw new Error(data.error.message);
+
+    var rawText = data.candidates[0].content.parts[0].text;
+    var parsed = JSON.parse(rawText);
+
+    if (useLib && currentAudioBase64 && parsed.verbatim_rubrics && parsed.verbatim_rubrics.length > 0) {
+      var rubricTerms = parsed.verbatim_rubrics.map(function(r) { return r.rubric; }).join(' ') + ' ' + (parsed.differential_remedies || '');
+      var extraExcerpts = await searchRelevantBookExcerpts(rubricTerms);
+      if (extraExcerpts && extraExcerpts !== bookExcerpts) {
+        var citePrompt = 'Based on this homeopathic case analysis:\nRemedies: ' + parsed.differential_remedies + '\nRubrics: ' + rubricTerms +
+          '\n\nAnd these excerpts from the doctor\'s personal PDF library:\n' + extraExcerpts +
+          '\n\nWrite a concise Marathi summary citing the exact Book Names, Page Numbers, and key confirmations for these remedies.';
+        var res2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: citePrompt }] }] })
+        });
+        var data2 = await res2.json();
+        if (data2.candidates && data2.candidates[0]) {
+          parsed.book_references = data2.candidates[0].content.parts[0].text;
+        }
+      }
+    }
+
+    lastAnalysisData = parsed;
+    displayAnalysisResult(parsed);
+  } catch (err) {
+    alert('विश्लेषण करताना त्रुटी आली: ' + err.message);
+  } finally {
+    document.getElementById('loading-box').classList.add('hidden');
+    document.getElementById('btn-analyze').disabled = false;
+  }
+}
+
+function displayAnalysisResult(data) {
+  document.getElementById('analysis-result').classList.remove('hidden');
+  document.getElementById('res-pt-name').textContent = document.getElementById('pt-name').value.trim() || 'अज्ञात रुग्ण';
+  document.getElementById('res-pt-age').textContent = document.getElementById('pt-age').value.trim() || '-';
+  document.getElementById('res-date').textContent = new Date().toLocaleDateString('mr-IN');
+
+  document.getElementById('res-transcript').textContent = data.transcript_summary || '-';
+  document.getElementById('res-complaints').textContent = data.chief_complaints || '-';
+  document.getElementById('res-mind').textContent = data.mind_analysis || '-';
+  document.getElementById('res-8box').textContent = data.eight_box_analysis || '-';
+  document.getElementById('res-physical').textContent = data.physical_generals || '-';
+  document.getElementById('res-remedies').textContent = data.differential_remedies || '-';
+  document.getElementById('res-book-refs').textContent = data.book_references || 'तुमच्या लायब्ररीत पुस्तके अपलोड केल्यानंतर येथे नेमके संदर्भ व पान क्रमांक दिसतील.';
+
+  var tbody = document.getElementById('res-rubrics-table');
+  tbody.innerHTML = (data.verbatim_rubrics || []).map(function(r) {
+    return '<tr>' +
+      '<td class="p-3 text-slate-800 font-medium">"' + r.verbatim + '"</td>' +
+      '<td class="p-3 font-eng font-bold text-teal-800">' + r.rubric + '</td>' +
+      '<td class="p-3 text-slate-600">' + r.explanation + '</td>' +
+    '</tr>';
+  }).join('');
+
+  document.getElementById('analysis-result').scrollIntoView({ behavior: 'smooth' });
+}
+
+function copyAllRubrics() {
+  if (!lastAnalysisData || !lastAnalysisData.verbatim_rubrics) return;
+  var text = lastAnalysisData.verbatim_rubrics.map(function(r) { return r.rubric; }).join('\n');
+  navigator.clipboard.writeText(text);
+  alert('सर्व Synthesis Rubrics कॉपी झाले आहेत! तुम्ही आता Radar 10.0 मध्ये पेस्ट करू शकता.');
+}
+
+// Save Case to LocalStorage
+function saveCurrentCase() {
+  if (!lastAnalysisData) {
+    alert('आधी केस विश्लेषण पूर्ण करा.');
+    return;
+  }
+  var cases = JSON.parse(localStorage.getItem('rukhmai_cases') || '[]');
+  var newCase = {
+    id: Date.now(),
+    date: new Date().toLocaleDateString('mr-IN'),
+    name: document.getElementById('pt-name').value.trim() || 'अज्ञात रुग्ण',
+    age: document.getElementById('pt-age').value.trim() || '-',
+    phone: document.getElementById('pt-phone').value.trim() || '',
+    remedy: document.getElementById('rx-remedy').value.trim() || '-',
+    nextDate: document.getElementById('rx-next-date').value || '-',
+    instructions: document.getElementById('rx-instructions').value.trim(),
+    analysis: lastAnalysisData
+  };
+  cases.unshift(newCase);
+  localStorage.setItem('rukhmai_cases', JSON.stringify(cases));
+  renderSavedCases();
+  alert('✅ केस यशस्वीरित्या सेव्ह झाली!');
+}
+
+function renderSavedCases() {
+  var cases = JSON.parse(localStorage.getItem('rukhmai_cases') || '[]');
+  document.getElementById('saved-count').textContent = cases.length;
+  var searchEl = document.getElementById('search-records');
+  var q = (searchEl ? searchEl.value : '').toLowerCase();
+  var filtered = cases.filter(function(c) {
+    return c.name.toLowerCase().includes(q) ||
+      c.remedy.toLowerCase().includes(q) ||
+      ((c.analysis && c.analysis.chief_complaints) || '').toLowerCase().includes(q);
+  });
+
+  var list = document.getElementById('saved-cases-list');
+  if (filtered.length === 0) {
+    list.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">कोणतीही सेव्ह केलेली केस आढळली नाही.</p>';
+    return;
+  }
+
+  list.innerHTML = filtered.map(function(c) {
+    return '<div class="border border-slate-200 rounded-xl p-4 hover:border-teal-400 transition bg-slate-50/50 flex flex-wrap justify-between items-center gap-3">' +
+      '<div>' +
+        '<h4 class="font-bold text-teal-900 text-sm">' + c.name + ' <span class="text-xs font-normal text-slate-500">(' + c.age + ') • ' + c.date + '</span></h4>' +
+        '<p class="text-xs text-slate-700 mt-1"><b>औषध:</b> <span class="text-purple-800 font-semibold">' + c.remedy + '</span> | <b>पुढील तारीख:</b> ' + c.nextDate + '</p>' +
+        '<p class="text-xs text-slate-600 mt-0.5">' + ((c.analysis && c.analysis.chief_complaints) || '') + '</p>' +
+      '</div>' +
+      '<div class="flex gap-2">' +
+        '<button type="button" onclick="loadSavedCaseToView(' + c.id + ')" class="bg-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">पहा</button>' +
+        '<button type="button" onclick="deleteSavedCase(' + c.id + ')" class="bg-rose-100 text-rose-700 text-xs font-bold px-3 py-1.5 rounded-lg">हटवा</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+
+function loadSavedCaseToView(id) {
+  var cases = JSON.parse(localStorage.getItem('rukhmai_cases') || '[]');
+  var c = cases.find(function(item) { return item.id === id; });
+  if (!c) return;
+  switchTab('new');
+  document.getElementById('pt-name').value = c.name;
+  document.getElementById('pt-age').value = c.age;
+  document.getElementById('pt-phone').value = c.phone;
+  document.getElementById('rx-remedy').value = c.remedy;
+  document.getElementById('rx-next-date').value = c.nextDate;
+  document.getElementById('rx-instructions').value = c.instructions;
+  lastAnalysisData = c.analysis;
+  displayAnalysisResult(c.analysis);
+}
+
+function deleteSavedCase(id) {
+  if (!confirm('ही केस कायमची हटवायची का?')) return;
+  var cases = JSON.parse(localStorage.getItem('rukhmai_cases') || '[]');
+  cases = cases.filter(function(c) { return c.id !== id; });
+  localStorage.setItem('rukhmai_cases', JSON.stringify(cases));
+  renderSavedCases();
+}
+
+// WhatsApp Patient Instructions
+function sendWhatsAppInstructions() {
+  var name = document.getElementById('pt-name').value.trim() || 'रुग्ण';
+  var phone = document.getElementById('pt-phone').value.replace(/\D/g, '');
+  var remedy = document.getElementById('rx-remedy').value.trim() || 'नियोजित होमिओपॅथी औषध';
+  var nextDate = document.getElementById('rx-next-date').value || 'पुढील आठवड्यात';
+  var inst = document.getElementById('rx-instructions').value.trim();
+
+  var msg = '*रुख्माई होमिओपॅथीक क्लिनीक*\n' +
+    'डॉ. प्रदीप दि. भारंबे (B.H.M.S.)\n\n' +
+    'नमस्कार *' + name + '*,\n' +
+    'तुमच्या आजच्या तपासणीनुसार औषध व सूचना खालीलप्रमाणे आहेत:\n\n' +
+    '💊 *औषध:* ' + remedy + '\n' +
+    '📋 *सूचना व पथ्य:* ' + inst + '\n' +
+    '📅 *पुढील फॉलो-अप तारीख:* ' + nextDate + '\n\n' +
+    'क्लिनिक वेळ: सकाळी ९ ते १ | संध्या. ५ ते ९\n' +
+    'संपर्क: 9096737367';
+
+  var url = phone ? 'https://wa.me/91' + phone.slice(-10) + '?text=' + encodeURIComponent(msg) : 'https://wa.me/?text=' + encodeURIComponent(msg);
+  window.open(url, '_blank');
+}
+
+// Follow-up Engine
+function populateFollowUpDropdown() {
+  var cases = JSON.parse(localStorage.getItem('rukhmai_cases') || '[]');
+  var sel = document.getElementById('fu-case-select');
+  sel.innerHTML = '<option value="">-- सेव्ह केलेली केस निवडा --</option>' +
+    cases.map(function(c) { return '<option value="' + c.id + '">' + c.name + ' (' + c.date + ') - ' + c.remedy + '</option>'; }).join('');
+}
+
+async function analyzeFollowUp() {
+  var apiKey = localStorage.getItem('rukhmai_gemini_key');
+  if (!apiKey) {
+    alert('कृपया आधी API Key सेट करा.');
+    return;
+  }
+  var caseId = Number(document.getElementById('fu-case-select').value);
+  var fuNotes = document.getElementById('fu-notes').value.trim();
+  if (!caseId || !fuNotes) {
+    alert('कृपया जुनी केस आणि आजची लक्षणे निवडा.');
+    return;
+  }
+
+  var cases = JSON.parse(localStorage.getItem('rukhmai_cases') || '[]');
+  var oldCase = cases.find(function(c) { return c.id === caseId; });
+
+  var resBox = document.getElementById('fu-result');
+  resBox.classList.remove('hidden');
+  resBox.textContent = '⏳ फॉलो-अप तुलना आणि Kent 12 Observations विश्लेषण सुरू आहे...';
+
+  var prompt = 'Evaluate this Homeopathic Follow-up in Marathi using Kent\'s 12 Observations:\n' +
+    'Previous Case (' + oldCase.date + '):\n' +
+    'Chief Complaints: ' + oldCase.analysis.chief_complaints + '\n' +
+    'Mind State: ' + oldCase.analysis.mind_analysis + '\n' +
+    'Prescribed Remedy: ' + oldCase.remedy + '\n\n' +
+    'Current Follow-up Notes: ' + fuNotes + '\n\n' +
+    'Provide:\n' +
+    '1. सुधारणेची टक्केवारी (Overall Improvement %)\n' +
+    '2. Kent\'s Observation क्रमांक व अर्थ\n' +
+    '3. पुढे काय करावे? (Placebo/SL द्यावे, पोटन्सी वाढवावी, की रेमेडी बदलावी?)';
+
+  try {
+    var response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
+    });
+    var data = await response.json();
+    resBox.textContent = data.candidates[0].content.parts[0].text;
+  } catch (err) {
+    resBox.textContent = 'त्रुटी: ' + err.message;
+  }
+}
+
+// Offline Queue
+function saveToOfflineQueue() {
+  var notes = document.getElementById('case-notes').value.trim();
+  if (!currentAudioBase64 && !notes) {
+    alert('सेव्ह करण्यासाठी ऑडिओ किंवा नोट्स आवश्यक आहेत.');
+    return;
+  }
+  var queue = JSON.parse(localStorage.getItem('rukhmai_offline_queue') || '[]');
+  queue.push({
+    id: Date.now(),
+    date: new Date().toLocaleString('mr-IN'),
+    name: document.getElementById('pt-name').value.trim() || 'अज्ञात रुग्ण',
+    age: document.getElementById('pt-age').value.trim() || '-',
+    notes: notes,
+    audioBase64: currentAudioBase64,
+    audioMime: currentAudioMime
+  });
+  localStorage.setItem('rukhmai_offline_queue', JSON.stringify(queue));
+  renderOfflineQueue();
+  alert('📴 केस Offline Queue मध्ये सुरक्षित सेव्ह झाली!');
+}
+
+function renderOfflineQueue() {
+  var queue = JSON.parse(localStorage.getItem('rukhmai_offline_queue') || '[]');
+  document.getElementById('offline-count').textContent = queue.length;
+  var list = document.getElementById('offline-list');
+  if (queue.length === 0) {
+    list.innerHTML = '<p class="text-xs text-slate-500 text-center py-6">Offline Queue रिकामा आहे.</p>';
+    return;
+  }
+  list.innerHTML = queue.map(function(item) {
+    return '<div class="border rounded-xl p-3 flex justify-between items-center bg-amber-50/40">' +
+      '<div>' +
+        '<h4 class="font-bold text-sm text-slate-800">' + item.name + ' (' + item.age + ')</h4>' +
+        '<p class="text-xs text-slate-500">' + item.date + ' • ' + (item.audioBase64 ? '🎵 ऑडिओ उपलब्ध' : '📝 मजकूर नोट') + '</p>' +
+      '</div>' +
+      '<button type="button" onclick="processOfflineItem(' + item.id + ')" class="bg-teal-700 text-white text-xs font-bold px-3 py-1.5 rounded-lg">आत्ता विश्लेषण करा</button>' +
+    '</div>';
+  }).join('');
+}
+
+function processOfflineItem(id) {
+  var queue = JSON.parse(localStorage.getItem('rukhmai_offline_queue') || '[]');
+  var item = queue.find(function(q) { return q.id === id; });
+  if (!item) return;
+  queue = queue.filter(function(q) { return q.id !== id; });
+  localStorage.setItem('rukhmai_offline_queue', JSON.stringify(queue));
+  renderOfflineQueue();
+  switchTab('new');
+  document.getElementById('pt-name').value = item.name;
+  document.getElementById('pt-age').value = item.age;
+  document.getElementById('case-notes').value = item.notes;
+  currentAudioBase64 = item.audioBase64;
+  currentAudioMime = item.audioMime;
+  analyzeCase();
+}
+
+// Backup & Restore
+function exportBackupJSON() {
+  var cases = localStorage.getItem('rukhmai_cases') || '[]';
+  var blob = new Blob([cases], { type: 'application/json' });
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'Rukhmai_Clinic_Backup_' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+}
+
+function importBackupJSON(e) {
+  var file = e.target.files[0];
+  if (!file) return;
+  var reader = new FileReader();
+  reader.onload = function() {
+    try {
+      var data = JSON.parse(reader.result);
+      if (Array.isArray(data)) {
+        localStorage.setItem('rukhmai_cases', JSON.stringify(data));
+        renderSavedCases();
+        alert('✅ डेटा यशस्वीरित्या रिस्टोर झाला!');
+      }
+    } catch (err) { alert('अवैध बॅकअप फाईल.'); }
+  };
+  reader.readAsText(file);
+}
+
+// Load Sample Case
+function loadSampleCase() {
+  document.getElementById('pt-name').value = 'सौ. प्रिया देशमुख (नमुना केस)';
+  document.getElementById('pt-age').value = '32 / स्त्री';
+  document.getElementById('pt-phone').value = '9096737367';
+  var sample = {
+    transcript_summary: "रुग्ण सांगते की गेल्या ६ महिन्यांपासून मासिक पाळी येण्यापूर्वी खूप चिडचिड होते आणि पाळी कायमची बंद व्हावी असे वाटते. घरात कोणीही तिला समजून घेत नाही असे तिला वाटते.",
+    chief_complaints: "• मासिक पाळीपूर्वी स्पॉटिंग व तीव्र चिडचिड (< पाळीपूर्वी)\n• ओटीपोटात जडपणा, शांत बसल्यावर बरे वाटते (> विश्रांती)",
+    mind_analysis: "• Mind Method (ROH): रुग्णाला असे वाटते की तिच्या भावनांची कोणीही कदर करत नाही (Unappreciated) आणि तिला तिच्या जबाबदाऱ्यांपासून सुटका हवी आहे.\n• रूपक: 'मला हे सगळं ओझं नकोसं झालंय, कायमचं बंद व्हावं.'",
+    eight_box_analysis: "• Kingdom: Plant / Mineral Borderline (लिलीएसी / सेपिया प्रकारची अलिप्तता)\n• Sensation: जडपणा व खाली ओढल्यासारखे वाटणे (Dragging down)\n• Miasm: Syco-Psoric",
+    physical_generals: "• भूक: कमी • तहान: कमी • आवड: आंबट व तिखट पदार्थ • घाम: कपाळावर जास्त • Thermal: Chilly (थंडी सहन होत नाही)",
+    verbatim_rubrics: [
+      { verbatim: "पाळी कायमची बंद व्हावी असं वाटतं", rubric: "MIND - AVERSION - menses, to", explanation: "मासिक पाळीबद्दल तीव्र तिटकारा" },
+      { verbatim: "घरात कोणीच समजून घेत नाही", rubric: "MIND - DELUSIONS - appreciated, she is not", explanation: "कदर होत नसल्याची भावना" },
+      { verbatim: "पाळीपूर्वी खूप चिडचिड होते", rubric: "MIND - IRRITABILITY - menses - before", explanation: "मासिक पाळीपूर्वीचा संताप" }
+    ],
+    differential_remedies: "१. Sepia Officinalis (200 / LM 0/1): जबाबदाऱ्यांचा कंटाळा, पाळीपूर्वी चिडचिड आणि थंडी वाजणे.\n२. Natrum Muriaticum (200): मनात दुःख साठवून ठेवणे, कोणी समजून घेत नाही ही भावना.\n३. Pulsatilla: हळवेपणा आणि पाळी अनियमित असणे.",
+    book_references: "• Sehgal's Rediscovery of Homeopathy (Mind Method): 'Aversion to menses' व 'Irritability before menses' या रुब्रिक्समध्ये रुग्णाला आपल्या जबाबदाऱ्यांपासून व त्रासापासून कायमची सुटका हवी असते.\n• Sankaran's Schema / Sensation: जडपणा आणि खाली ओढल्यासारखी संवेदना (Dragging down) ही Sepia ची मुख्य ओळख आहे."
+  };
+  lastAnalysisData = sample;
+  displayAnalysisResult(sample);
+}
+</script>
+</body>
+</html>
