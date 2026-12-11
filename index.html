@@ -928,7 +928,7 @@ async function analyzeCase() {
       parts.push({ inline_data: { mime_type: p.mime, data: p.base64 } });
     });
 
-    var response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+    var response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -950,7 +950,7 @@ async function analyzeCase() {
         var citePrompt = 'Based on this homeopathic case analysis:\nRemedies: ' + parsed.differential_remedies + '\nRubrics: ' + rubricTerms +
           '\n\nAnd these excerpts from the doctor\'s personal PDF library:\n' + extraExcerpts +
           '\n\nWrite a concise Marathi summary citing the exact Book Names, Page Numbers, and key confirmations for these remedies.';
-        var res2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+        var res2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: citePrompt }] }] })
@@ -1146,7 +1146,7 @@ async function analyzeFollowUp() {
     '3. पुढे काय करावे? (Placebo/SL द्यावे, पोटन्सी वाढवावी, की रेमेडी बदलावी?)';
 
   try {
-    var response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+    var response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=' + apiKey, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
