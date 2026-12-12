@@ -813,6 +813,88 @@
       }
     });
   });
+  // एकाच वेळी अनेक PDF पुस्तके मेमरी मोकळी करत सलग अपलोड करणे
+  async function processUploadedPDFs(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    if (!window.pdfjsLib) {
+      alert('PDF engine is still loading. Please wait 3 seconds and try again.');
+      return;
+    }
+
+    const catSelect = document.querySelector('#view-library select, #library-category, select');
+    const category = catSelect ? catSelect.value : 'Homeopathy Reference';
+    const db = await openClinicLibraryDB();
+
+    // स्क्रीनवर प्रोग्रेस दाखवण्यासाठी पट्टी तयार करणे
+    let statusBanner = document.getElementById('pdf-upload-progress');
+    if (!statusBanner) {
+      statusBanner = document.createElement('div');
+      statusBanner.id = 'pdf-upload-progress';
+      statusBanner.className = 'fixed bottom-4 left-1/2 -translate-x-1/2 bg-teal-900 text-white px-4 py-2.5 rounded-xl shadow-lg text-xs font-semibold z-50';
+      document.body.appendChild(statusBanner);
+    }
+    statusBanner.style.display = 'block';
+
+    let addedCount = 0;
+    for (let idx = 0; idx < files.length; idx++) {
+      const file = files[idx];
+      if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+      statusBanner.innerText = `⏳ Processing (${idx + 1}/${files.length}): ${file.name}...`;
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const loadingTask = pdfjsLib.getDocument({ data: arrayBuffer });
+        const pdf = await loadingTask.promise;
+        let chunks = [];
+        let textPages = 0;
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const pageStr = content.items.map(item => item.str).join(' ').trim();
+          if (pageStr.length > 15) textPages++;
+          chunks.push(pageStr + '\n\n--- Page ' + p + ' ---\n\n');
+          page.cleanup();
+        }
+
+        const bookObj = {
+          title: file.name.replace(/\.pdf$/i, ''),
+          category: category,
+          totalPages: pdf.numPages,
+          textPages: textPages,
+          content: chunks.join(''),
+          date: new Date().toLocaleDateString('en-GB')
+        };
+
+        await new Promise((res, rej) => {
+          const tx = db.transaction('books', 'readwrite');
+          tx.objectStore('books').add(bookObj);
+          tx.oncomplete = res;
+          tx.onerror = rej;
+        });
+
+        await pdf.destroy();
+        addedCount++;
+        renderEnglishLibraryBooks();
+      } catch (err) {
+        console.error('PDF Error:', file.name, err);
+      }
+    }
+
+    statusBanner.style.display = 'none';
+    if (addedCount > 0) {
+      alert(`✅ ${addedCount} book(s) added successfully!`);
+    }
+  }
+
+  // फाईल निवडताना नेहमी Multiple selection चालू ठेवणे
+  window.addEventListener('load', function() {
+    document.querySelectorAll('input[type="file"]').forEach(inp => {
+      inp.setAttribute('multiple', 'multiple');
+      inp.onchange = function(e) { processUploadedPDFs(e.target.files); };
+    });
+  });
 </script>
 </body>
 </html>
