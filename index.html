@@ -1132,5 +1132,22 @@ ${libraryContext || 'Use standard classical Materia Medica, Synthesis Repertory,
     }
   }
 </script>
+<script>
+  // स्क्रीनवर कोठेही 'Analyze Case with AI' वर टॅप होताच थेट विश्लेषण सुरू करणारा कोड
+  document.addEventListener('click', function(e) {
+    const targetBtn = e.target.closest('button, a, div[role="button"]');
+    if (!targetBtn) return;
+    const label = (targetBtn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (label.includes('analyze case with ai')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      if (typeof runRukhmaiAIAnalysis === 'function') {
+        runRukhmaiAIAnalysis();
+      } else {
+        alert('Analysis engine not found. Please check if the previous script was pasted properly.');
+      }
+    }
+  }, true);
+</script>
 </body>
 </html>
