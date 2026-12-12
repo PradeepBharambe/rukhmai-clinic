@@ -525,3 +525,126 @@
           allLibraryBooks.push(...recs);
         }
       } catch (e) {}
+    return allLibraryBooks;
+  }
+</script>
+
+<!-- API Key Modal -->
+<div id="custom-api-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 border border-teal-200">
+    <h3 class="text-lg font-bold text-teal-900 mb-1">🔑 Google Gemini API Key</h3>
+    <p class="text-xs text-slate-600 mb-3">Paste your Gemini API Key below to enable audio & AI case analysis:</p>
+    <input type="password" id="custom-api-input" placeholder="AIzaSy..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-sm mb-4 focus:outline-none focus:border-teal-600">
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="document.getElementById('custom-api-modal').classList.add('hidden')" class="px-4 py-2 text-sm text-slate-600 bg-slate-100 rounded-lg font-semibold">Cancel</button>
+      <button type="button" onclick="saveCustomApiKey()" class="px-4 py-2 text-sm text-white bg-teal-700 rounded-lg font-semibold">Save Key</button>
+    </div>
+  </div>
+</div>
+
+<!-- Book Reader Modal -->
+<div id="book-reader-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-teal-200">
+    <div class="bg-teal-800 text-white px-4 py-3 flex items-center justify-between gap-2">
+      <div class="truncate">
+        <h3 id="reader-book-title" class="font-bold text-sm md:text-base truncate">Book Reader</h3>
+        <p id="reader-page-info" class="text-xs text-teal-200">Part 1 / 1</p>
+      </div>
+      <button type="button" onclick="document.getElementById('book-reader-modal').classList.add('hidden')" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1 rounded-lg text-sm font-bold">✕ Close</button>
+    </div>
+    <div class="bg-teal-50 px-3 py-2 border-b border-teal-100 flex items-center gap-2">
+      <input type="text" id="reader-search-input" placeholder="Search remedy or symptom in this book..." class="flex-1 text-xs md:text-sm px-3 py-1.5 rounded-lg border border-teal-200 focus:outline-none focus:border-teal-600" onkeyup="if(event.key==='Enter') searchInReader()">
+      <button type="button" onclick="searchInReader()" class="bg-teal-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Search</button>
+    </div>
+    <div id="reader-content-area" class="p-4 overflow-y-auto flex-1 text-slate-800 text-sm md:text-base leading-relaxed whitespace-pre-wrap font-serif bg-[#fdfcf8]"></div>
+    <div class="bg-slate-100 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+      <button type="button" id="reader-prev-btn" onclick="changeReaderPage(-1)" class="bg-white border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs md:text-sm font-semibold disabled:opacity-40">◀ Prev</button>
+      <div class="flex items-center gap-1 text-xs text-slate-600">
+        <span>Part:</span>
+        <input type="number" id="reader-jump-input" min="1" class="w-14 px-2 py-1 border border-slate-300 rounded text-center" onchange="jumpToReaderPage(this.value)">
+      </div>
+      <button type="button" id="reader-next-btn" onclick="changeReaderPage(1)" class="bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs md:text-sm font-semibold disabled:opacity-40">Next ▶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openCustomApiModal() {
+    const existing = localStorage.getItem('gemini_api_key') || localStorage.getItem('rukhmai_api_key') || localStorage.getItem('apiKey') || '';
+    document.getElementById('custom-api-input').value = existing;
+    document.getElementById('custom-api-modal').classList.remove('hidden');
+  }
+
+  function saveCustomApiKey() {
+    const key = document.getElementById('custom-api-input').value.trim();
+    if (!key) { alert('Please enter a valid API Key.'); return; }
+    localStorage.setItem('gemini_api_key', key);
+    localStorage.setItem('rukhmai_api_key', key);
+    localStorage.setItem('GEMINI_API_KEY', key);
+    localStorage.setItem('apiKey', key);
+    document.getElementById('custom-api-modal').classList.add('hidden');
+    alert('API Key saved successfully!');
+    location.reload();
+  }
+
+  window.addEventListener('load', function() {
+    document.querySelectorAll('button, a, span').forEach(el => {
+      const txt = (el.innerText || '').trim();
+      if (txt === 'API Key' || txt === '⚙️ API Key' || txt === 'Set Now') {
+        el.style.cursor = 'pointer';
+        el.onclick = function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          openCustomApiModal();
+        };
+      }
+    });
+  });
+
+  let readerPages = [], currentReaderPage = 0;
+  function renderReaderPage(highlightTerm = '') {
+    const total = readerPages.length || 1;
+    document.getElementById('reader-page-info').innerText = `Part ${currentReaderPage + 1} / ${total}`;
+    document.getElementById('reader-jump-input').value = currentReaderPage + 1;
+    document.getElementById('reader-jump-input').max = total;
+    document.getElementById('reader-prev-btn').disabled = currentReaderPage <= 0;
+    document.getElementById('reader-next-btn').disabled = currentReaderPage >= total - 1;
+    const area = document.getElementById('reader-content-area');
+    let content = readerPages[currentReaderPage] || '';
+    if (highlightTerm) {
+      const safeTerm = highlightTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      area.innerHTML = escaped.replace(new RegExp(`(${safeTerm})`, 'gi'), '<mark class="bg-amber-300 px-1 rounded font-bold">$1</mark>');
+    } else {
+      area.textContent = content;
+    }
+    area.scrollTop = 0;
+  }
+  function changeReaderPage(delta) {
+    const next = currentReaderPage + delta;
+    if (next >= 0 && next < readerPages.length) {
+      currentReaderPage = next;
+      renderReaderPage(document.getElementById('reader-search-input').value.trim());
+    }
+  }
+  function jumpToReaderPage(val) {
+    const num = parseInt(val, 10) - 1;
+    if (!isNaN(num) && num >= 0 && num < readerPages.length) {
+      currentReaderPage = num;
+      renderReaderPage(document.getElementById('reader-search-input').value.trim());
+    }
+  }
+  function searchInReader() {
+    const q = document.getElementById('reader-search-input').value.trim().toLowerCase();
+    if (!q) { renderReaderPage(); return; }
+    for (let i = currentReaderPage + 1; i < readerPages.length; i++) {
+      if (readerPages[i].toLowerCase().includes(q)) { currentReaderPage = i; renderReaderPage(q); return; }
+    }
+    for (let i = 0; i <= currentReaderPage; i++) {
+      if (readerPages[i].toLowerCase().includes(q)) { currentReaderPage = i; renderReaderPage(q); return; }
+    }
+    alert('Term not found in this book.');
+  }
+</script>
+</body>
+</html>
