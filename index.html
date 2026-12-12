@@ -2,6 +2,77 @@
 <html lang="en">
 <head>
   <script>
+  // Case Analysis रिपोर्ट तयार होताच त्यावर WhatsApp व Copy बटण आपोआप जोडणारा कोड
+  const waButtonObserver = new MutationObserver(function() {
+    const resultBox = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
+    if (!resultBox) return;
+    if (document.getElementById('rukhmai-wa-action-bar')) return;
+
+    // लोडर चालू असताना बटण न दाखवता फक्त रिपोर्ट तयार झाल्यावरच दाखवणे
+    const textContent = resultBox.innerText || '';
+    if (textContent.includes('Analyzing audio') || textContent.length < 120) return;
+
+    const actionBar = document.createElement('div');
+    actionBar.id = 'rukhmai-wa-action-bar';
+    actionBar.className = 'flex flex-wrap items-center justify-end gap-2 mt-4 pt-3 border-t border-teal-100';
+
+    actionBar.innerHTML = `
+      <button type="button" onclick="copyRukhmaiCaseReport()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-300 flex items-center gap-1.5">
+        📋 Copy Report
+      </button>
+      <button type="button" onclick="shareRukhmaiReportOnWhatsApp()" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-4 py-2 rounded-xl shadow-sm flex items-center gap-1.5">
+        💬 Share on WhatsApp
+      </button>
+    `;
+
+    resultBox.appendChild(actionBar);
+  });
+
+  window.addEventListener('load', function() {
+    waButtonObserver.observe(document.body, { childList: true, subtree: true });
+  });
+
+  function getCleanReportText() {
+    const resultBox = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
+    if (!resultBox) return '';
+    const clone = resultBox.cloneNode(true);
+    const bar = clone.querySelector('#rukhmai-wa-action-bar');
+    if (bar) bar.remove();
+    return (clone.innerText || '').trim();
+  }
+
+  function copyRukhmaiCaseReport() {
+    const txt = getCleanReportText();
+    if (!txt) return;
+    navigator.clipboard.writeText(txt).then(() => {
+      alert('✅ Case report copied to clipboard!');
+    }).catch(() => {
+      alert('Unable to copy automatically. Please select and copy the text.');
+    });
+  }
+
+  function shareRukhmaiReportOnWhatsApp() {
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'));
+    const patientName = (inputs[0] && inputs[0].value.trim()) || 'Patient';
+    const rawMobile = (inputs[2] && inputs[2].value.replace(/\D/g, '')) || '';
+
+    const reportText = getCleanReportText();
+    const header = `*Rukhmai Homoeopathic Clinic*\nDr. Pradeep D. Bharambe (B.H.M.S.)\nPatient: *${patientName}*\n----------------------------\n\n`;
+    const fullMessage = (header + reportText).slice(0, 3800);
+    const encodedMsg = encodeURIComponent(fullMessage);
+
+    let waUrl = `https://wa.me/?text=${encodedMsg}`;
+    if (rawMobile.length === 10) {
+      waUrl = `https://wa.me/91${rawMobile}?text=${encodedMsg}`;
+    } else if (rawMobile.length === 12 && rawMobile.startsWith('91')) {
+      waUrl = `https://wa.me/${rawMobile}?text=${encodedMsg}`;
+    }
+
+    window.open(waUrl, '_blank');
+  }
+</script>
+
+  <script>
   window.loadedOfflineAudioBlob = null;
   window.loadedOfflineAudioName = '';
 
