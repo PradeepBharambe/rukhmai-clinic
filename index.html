@@ -1367,6 +1367,64 @@ function loadSampleCase() {
       };
     };
   }
+  async function openBookFromIndexedDB(bookNameQuery) {
+    const query = bookNameQuery.toLowerCase().trim();
+    let foundBook = null;
+
+    if (typeof libraryBooks !== 'undefined' && Array.isArray(libraryBooks)) {
+      foundBook = libraryBooks.find(b => (b.name || b.title || '').toLowerCase().includes(query) || query.includes((b.name || b.title || '').toLowerCase()));
+    }
+
+    if (!foundBook && window.indexedDB && indexedDB.databases) {
+      try {
+        const dbs = await indexedDB.databases();
+        for (const dbInfo of dbs) {
+          if (!dbInfo.name) continue;
+          const book = await new Promise((resolve) => {
+            const req = indexedDB.open(dbInfo.name);
+            req.onsuccess = function(e) {
+              const db = e.target.result;
+              const stores = Array.from(db.objectStoreNames);
+              if (!stores.length) { resolve(null); return; }
+              let checked = 0, matched = null;
+              stores.forEach(storeName => {
+                try {
+                  const tx = db.transaction(storeName, 'readonly');
+                  const getAll = tx.objectStore(storeName).getAll();
+                  getAll.onsuccess = function() {
+                    const items = getAll.result || [];
+                    if (!matched && Array.isArray(items)) {
+                      matched = items.find(b => b && typeof b === 'object' && ((b.name || b.title || '').toLowerCase().includes(query) || (query && (b.name || b.title || '').toLowerCase() && query.includes((b.name || b.title || '').toLowerCase()))));
+                    }
+                    checked++;
+                    if (checked === stores.length) resolve(matched);
+                  };
+                  getAll.onerror = function() { checked++; if (checked === stores.length) resolve(matched); };
+                } catch (err) { checked++; if (checked === stores.length) resolve(matched); }
+              });
+            };
+            req.onerror = function() { resolve(null); };
+          });
+          if (book) { foundBook = book; break; }
+        }
+      } catch (e) {}
+    }
+
+    if (!foundBook) { alert('या पुस्तकाचा मजकूर सापडला नाही.'); return; }
+
+    const fullText = foundBook.content || foundBook.text || foundBook.extractedText || (Array.isArray(foundBook.pages) ? foundBook.pages.map(p => typeof p === 'string' ? p : (p.text || '')).join('\n\n--- पान ---\n\n') : '');
+    if (!fullText || !fullText.trim()) { alert('हे पुस्तक स्कॅन केलेले (Image PDF) असल्याने यातून मजकूर वाचता येणार नाही.'); return; }
+
+    readerPages = [];
+    for (let i = 0; i < fullText.length; i += 3000) {
+      readerPages.push(fullText.slice(i, i + 3000));
+    }
+    currentReaderPage = 0;
+    document.getElementById('reader-book-title').innerText = '📖 ' + (foundBook.name || foundBook.title || 'पुस्तक वाचन');
+    document.getElementById('reader-search-input').value = '';
+    renderReaderPage();
+    document.getElementById('book-reader-modal').classList.remove('hidden');
+  }
 
   function renderReaderPage(highlightTerm = '') {
     const total = readerPages.length || 1;
