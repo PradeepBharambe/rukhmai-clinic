@@ -1569,6 +1569,48 @@ function loadSampleCase() {
     renderReaderPage();
     document.getElementById('book-reader-modal').classList.remove('hidden');
   }
+  // प्रत्येक पुस्तकाच्या खऱ्या नावावर (कॅटेगरी सोडून) अचूक क्लिक जोडणे
+  function attachBookClickHandlers() {
+    const libraryContainer = document.getElementById('books-list') || document.getElementById('library-list') || document.getElementById('view-library');
+    if (!libraryContainer) return;
+
+    const cards = libraryContainer.querySelectorAll('div');
+    cards.forEach(card => {
+      const text = card.innerText || '';
+      if (!text.includes('एकूण पाने:') && !text.includes('मजकूर पाने:')) return;
+      if (card.children.length > 6) return;
+
+      // कार्डमधील सर्व ओळींमधून कॅटेगरी व 'हटवा' वगळून पुस्तकाचे खरे नाव ओळखणे
+      const lines = text.split('\n').map(l => l.trim()).filter(l =>
+        l &&
+        !l.includes('Mind Method') &&
+        !l.includes('Sensation') &&
+        !l.includes('Materia Medica') &&
+        !l.includes('All Categories') &&
+        !l.includes('हटवा') &&
+        !l.includes('एकूण पाने') &&
+        !/^\d{1,2}\/\d{1,2}\/\d{4}$/.test(l)
+      );
+      const bookTitle = lines[0];
+      if (!bookTitle) return;
+
+      // पुस्तकाच्या नावाच्या एलिमेंटला क्लिकेबल बनवणे
+      const titleEls = card.querySelectorAll('h3, h4, strong, p, div, span');
+      titleEls.forEach(el => {
+        if (el.innerText && el.innerText.trim() === bookTitle && !el.dataset.exactBound) {
+          el.dataset.exactBound = 'true';
+          el.style.cursor = 'pointer';
+          el.style.textDecoration = 'underline';
+          el.style.textDecorationColor = '#0f766e';
+          el.title = 'वाचण्यासाठी टॅप करा';
+          el.addEventListener('click', function(e) {
+            e.stopPropagation();
+            openBookFromIndexedDB(bookTitle);
+          });
+        }
+      });
+    });
+  }
 </script>
 
 </html>
