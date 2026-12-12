@@ -646,5 +646,173 @@
     alert('Term not found in this book.');
   }
 </script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+
+  // IndexedDB डेटाबेस तयार करणे आणि पुस्तके सेव्ह/लोड करणे
+  function openClinicLibraryDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('RukhmaiEnglishLibraryDB', 1);
+      req.onupgradeneeded = function(e) {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('books')) {
+          db.createObjectStore('books', { keyPath: 'id', autoIncrement: true });
+        }
+      };
+      req.onsuccess = function(e) { resolve(e.target.result); };
+      req.onerror = function(e) { reject(e.target.error); };
+    });
+  }
+
+  // PDF फाईल निवडल्यावर त्यातून मजकूर काढून सेव्ह करणे
+  async function processUploadedPDFs(files) {
+    if (!files || !files.length) return;
+    if (!window.pdfjsLib) {
+      alert('PDF library is still loading. Please wait 3 seconds and try again.');
+      return;
+    }
+
+    const catSelect = document.querySelector('#view-library select, #library-category, select');
+    const category = catSelect ? catSelect.value : 'Homeopathy Reference';
+    const db = await openClinicLibraryDB();
+
+    let addedCount = 0;
+    for (const file of files) {
+      if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let fullText = '';
+        let textPages = 0;
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          const pageStr = content.items.map(item => item.str).join(' ').trim();
+          if (pageStr.length > 15) textPages++;
+          fullText += pageStr + '\n\n--- Page ' + p + ' ---\n\n';
+        }
+
+        const bookObj = {
+          title: file.name.replace(/\.pdf$/i, ''),
+          category: category,
+          totalPages: pdf.numPages,
+          textPages: textPages,
+          content: fullText,
+          date: new Date().toLocaleDateString('en-GB')
+        };
+
+        await new Promise((res, rej) => {
+          const tx = db.transaction('books', 'readwrite');
+          tx.objectStore('books').add(bookObj);
+          tx.oncomplete = res;
+          tx.onerror = rej;
+        });
+        addedCount++;
+      } catch (err) {
+        console.error('PDF Error:', file.name, err);
+        alert('Error reading ' + file.name + ': ' + err.message);
+      }
+    }
+
+    if (addedCount > 0) {
+      alert(addedCount + ' book(s) added successfully!');
+      renderEnglishLibraryBooks();
+    }
+  }
+
+  // लायब्ररी टॅबमध्ये सर्व जोडलेली पुस्तके दाखवणे
+  async function renderEnglishLibraryBooks() {
+    const db = await openClinicLibraryDB();
+    const tx = db.transaction('books', 'readonly');
+    const req = tx.objectStore('books').getAll();
+    req.onsuccess = function() {
+      const books = req.result || [];
+      window.libraryBooks = books;
+
+      // वरची पुस्तकांची संख्या अपडेट करणे
+      const countEl = document.getElementById('books-count');
+      if (countEl) countEl.innerText = books.length;
+      document.querySelectorAll('span, div').forEach(el => {
+        if (el.children.length === 0 && /^Library:\s*\d+\s*Books$/i.test(el.innerText.trim())) {
+          el.innerText = `Library: ${books.length} Books`;
+        }
+      });
+
+      // पुस्तकांची यादी दाखवण्याची जागा शोधणे
+      let listBox = document.getElementById('custom-books-container');
+      const libTab = document.getElementById('view-library') || document.querySelector('[id*="library"]');
+      if (!listBox && libTab) {
+        listBox = document.createElement('div');
+        listBox.id = 'custom-books-container';
+        listBox.className = 'mt-4 space-y-3';
+        libTab.appendChild(listBox);
+      }
+      if (!listBox) return;
+
+      if (!books.length) {
+        listBox.innerHTML = '<p class="text-center text-sm text-slate-500 py-6">No books added yet. Select PDF files above to upload.</p>';
+        return;
+      }
+
+      listBox.innerHTML = books.map(b => `
+        <div class="bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-3">
+          <div class="min-w-0 flex-1 cursor-pointer" onclick="openEnglishBookById(${b.id})">
+            <span class="inline-block text-[11px] bg-teal-50 text-teal-800 px-2 py-0.5 rounded font-medium mb-1">${b.category || 'Reference'}</span>
+            <h4 class="font-bold text-slate-800 text-sm underline decoration-teal-600 truncate">${b.title}</h4>
+            <p class="text-xs text-slate-500 mt-0.5">Total Pages: ${b.totalPages} (Text Pages: ${b.textPages}) • ${b.date}</p>
+          </div>
+          <button type="button" onclick="deleteEnglishBook(${b.id})" class="bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold px-3 py-1.5 rounded-lg shrink-0">Remove</button>
+        </div>
+      `).join('');
+    };
+  }
+
+  async function deleteEnglishBook(id) {
+    if (!confirm('Remove this book from library?')) return;
+    const db = await openClinicLibraryDB();
+    const tx = db.transaction('books', 'readwrite');
+    tx.objectStore('books').delete(id);
+    tx.oncomplete = renderEnglishLibraryBooks;
+  }
+
+  async function openEnglishBookById(id) {
+    const db = await openClinicLibraryDB();
+    const tx = db.transaction('books', 'readonly');
+    const req = tx.objectStore('books').get(id);
+    req.onsuccess = function() {
+      const book = req.result;
+      if (!book || !book.content || book.textPages === 0) {
+        alert('This PDF appears to be a scanned image file with no readable text.');
+        return;
+      }
+      window.readerPages = [];
+      for (let i = 0; i < book.content.length; i += 3000) {
+        window.readerPages.push(book.content.slice(i, i + 3000));
+      }
+      window.currentReaderPage = 0;
+      const titleEl = document.getElementById('reader-book-title');
+      if (titleEl) titleEl.innerText = '📖 ' + book.title;
+      const searchEl = document.getElementById('reader-search-input');
+      if (searchEl) searchEl.value = '';
+      if (typeof renderReaderPage === 'function') renderReaderPage();
+      const modal = document.getElementById('book-reader-modal');
+      if (modal) modal.classList.remove('hidden');
+    };
+  }
+
+  // फाइल अपलोड इनपुट व बटनांना आपोआप जोडणे
+  window.addEventListener('load', function() {
+    renderEnglishLibraryBooks();
+    document.querySelectorAll('input[type="file"]').forEach(inp => {
+      if ((inp.accept || '').toLowerCase().includes('pdf') || inp.id.toLowerCase().includes('pdf') || inp.id.toLowerCase().includes('book')) {
+        inp.onchange = function(e) { processUploadedPDFs(e.target.files); };
+      }
+    });
+  });
+</script>
 </body>
 </html>
