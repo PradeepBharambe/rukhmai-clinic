@@ -19,6 +19,112 @@
     }
   </style>
 </head>
+  <script>
+  window.addEventListener('click', function(e) {
+    const btn = e.target.closest('button, a, div[role="button"]');
+    if (!btn) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (txt.includes('analyze case with ai')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      runDirectRukhmaiAnalysis();
+    }
+  }, true);
+
+  async function runDirectRukhmaiAnalysis() {
+    const apiKey = localStorage.getItem('gemini_api_key') || localStorage.getItem('rukhmai_api_key') || localStorage.getItem('GEMINI_API_KEY') || localStorage.getItem('apiKey');
+    if (!apiKey) { alert('Please set your Google Gemini API Key first.'); return; }
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'));
+    const patientName = (inputs[0] && inputs[0].value.trim()) || 'Patient';
+    const ageGender = (inputs[1] && inputs[1].value.trim()) || 'Not specified';
+    const notesEl = document.querySelector('textarea');
+    const clinicalNotes = (notesEl && notesEl.value.trim()) || '';
+
+    let audioFile = null;
+    document.querySelectorAll('input[type="file"]').forEach(inp => {
+      if (inp.files && inp.files[0] && /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(inp.files[0].name)) {
+        audioFile = inp.files[0];
+      }
+    });
+
+    if (!audioFile && !clinicalNotes) {
+      alert('Please select an audio file OR enter clinical notes first.');
+      return;
+    }
+
+    let box = document.getElementById('rukhmai-direct-result');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'rukhmai-direct-result';
+      box.className = 'max-w-4xl mx-auto my-6 p-5 bg-white rounded-2xl shadow-lg border border-teal-200';
+      (document.querySelector('main') || document.body).appendChild(box);
+    }
+    box.innerHTML = '<div class="text-teal-800 font-bold py-6 text-center">⏳ Analyzing audio & library books with Gemini AI... Please wait...</div>';
+    box.scrollIntoView({ behavior: 'smooth' });
+
+    try {
+      let libText = '';
+      try {
+        const db = await new Promise((res, rej) => {
+          const r = indexedDB.open('RukhmaiEnglishLibraryDB', 1);
+          r.onsuccess = ev => res(ev.target.result);
+          r.onerror = rej;
+        });
+        const books = await new Promise(res => {
+          const r = db.transaction('books', 'readonly').objectStore('books').getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => res([]);
+        });
+        libText = books.slice(0, 20).map(b => `[${b.title}]: ${(b.content || '').slice(0, 700)}`).join('\n---\n').slice(0, 14000);
+      } catch (e) {}
+
+      const prompt = `You are a senior Homoeopathic Consultant assisting Dr. Pradeep D. Bharambe (B.H.M.S.) at Rukhmai Homoeopathic Clinic.
+Analyze the patient audio and notes strictly in clear, professional ENGLISH (translate Marathi/Hindi speech accurately into English).
+Include:
+1. Patient Summary & Chief Complaints
+2. Sehgal's Mind Method & Present Predominating State (ROH) with verbatim Synthesis/Radar rubrics
+3. Dr. Rajan Sankaran's 8-Box & Sensation / Kingdom & Miasm Analysis
+4. Psychodynamic & Metaphorical Interpretation
+5. Top 4 Differential Homoeopathic Remedies with matching symptoms, reference book support, and posology (e.g., 200C in split water doses—3 doses at 15-min intervals; no biochemic remedies).
+
+Patient: ${patientName} (${ageGender})
+Notes: ${clinicalNotes || 'See audio'}
+Library Excerpts:\n${libText}`;
+
+      const parts = [{ text: prompt }];
+      if (audioFile) {
+        const b64 = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onloadend = () => res(fr.result.split(',')[1]);
+          fr.onerror = rej;
+          fr.readAsDataURL(audioFile);
+        });
+        const ext = audioFile.name.split('.').pop().toLowerCase();
+        const mime = ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : 'audio/mp3';
+        parts.push({ inlineData: { mimeType: mime, data: b64 } });
+      }
+
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }] })
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) throw new Error((data.error && data.error.message) || 'API Error');
+
+      const out = (data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+
+      box.innerHTML = `<h3 class="text-lg font-bold text-teal-900 border-b pb-2 mb-3">📋 Case Analysis: ${patientName}</h3><div class="text-sm text-slate-800 leading-relaxed">${out}</div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="p-4 bg-red-50 text-red-800 rounded-xl text-sm"><strong>Error:</strong> ${err.message}</div>`;
+    }
+  }
+</script>
+
 <body class="min-h-screen flex flex-col">
 
   <!-- Header -->
