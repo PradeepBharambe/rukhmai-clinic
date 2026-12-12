@@ -2,6 +2,89 @@
 <html lang="en">
 <head>
   <script>
+  // केस विश्लेषण पूर्ण होताच औषध घेण्याच्या सूचना (Dosage Instructions) पाठवण्याचा बॉक्स जोडणे
+  const dosageBoxObserver = new MutationObserver(function() {
+    const resultBox = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
+    if (!resultBox) return;
+    if (document.getElementById('rukhmai-wa-dosage-box')) return;
+
+    const textContent = resultBox.innerText || '';
+    if (textContent.includes('Analyzing audio') || textContent.length < 120) return;
+
+    const box = document.createElement('div');
+    box.id = 'rukhmai-wa-dosage-box';
+    box.className = 'mt-5 p-4 bg-green-50/80 rounded-2xl border border-green-200';
+
+    box.innerHTML = `
+      <h4 class="text-sm font-bold text-green-900 mb-2">💬 पेशंटला औषध घेण्याची पद्धत WhatsApp वर पाठवा</h4>
+      <div class="flex flex-col sm:flex-row gap-2 mb-3">
+        <input type="text" id="wa-remedy-name" placeholder="औषधाचे नाव लिहा (उदा. Thuja 200) - ऐच्छिक" class="flex-1 px-3 py-2 text-xs bg-white border border-green-300 rounded-xl focus:outline-none focus:border-green-600" />
+      </div>
+      <div class="flex flex-wrap gap-2">
+        <button type="button" onclick="sendDosageInstructionsWA('water3')" class="bg-green-600 hover:bg-green-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm">
+          💧 पाण्यातील ३ डोस (१५ मि. अंतराने)
+        </button>
+        <button type="button" onclick="sendDosageInstructionsWA('regular')" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold px-3.5 py-2 rounded-xl shadow-sm">
+          💊 नियमित डोस (सकाळ-संध्याकाळ)
+        </button>
+      </div>
+    `;
+
+    resultBox.appendChild(box);
+  });
+
+  window.addEventListener('load', function() {
+    dosageBoxObserver.observe(document.body, { childList: true, subtree: true });
+  });
+
+  function sendDosageInstructionsWA(mode) {
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'));
+    const patientName = (inputs[0] && inputs[0].value.trim()) || '';
+    const rawMobile = (inputs[2] && inputs[2].value.replace(/\D/g, '')) || '';
+    const remedyInput = document.getElementById('wa-remedy-name');
+    const remedyName = (remedyInput && remedyInput.value.trim()) || '';
+
+    const greeting = patientName ? `नमस्कार *${patientName}*,` : `नमस्कार,`;
+    const medLine = remedyName ? `\n💊 *दिलेले औषध:* ${remedyName}\n` : `\n`;
+
+    let instructions = '';
+    if (mode === 'water3') {
+      instructions = `*औषध घेण्याची पद्धत (पाण्यातील ३ डोस):*
+१. स्वच्छ काचेच्या किंवा स्टीलच्या कपात अर्धा कप साधे पिण्याचे पाणी घ्या.
+२. त्या पाण्यात दिलेल्या पुडीतील / बाटलीतील गोळ्या टाकून चमच्याने चांगल्या ढवळून विरघळून घ्या.
+३. तयार झालेले हे पाणी *३ समान भागांत दर १५ मिनिटांच्या अंतराने* (उदा. पहिला घोट लगेच, दुसरा १५ मिनिटांनी, तिसरा पुढच्या १५ मिनिटांनी) प्यावे.`;
+    } else {
+      instructions = `*औषध घेण्याची पद्धत:*
+१. बाटलीच्या झाकणात *४ गोळ्या* घेऊन त्या थेट जिभेवर ठेवून चघळाव्यात (गोळ्यांना हाताने स्पर्श करू नये).
+२. हे औषध *सकाळी उपाशीपोटी व संध्याकाळी* असे दिवसातून दोन वेळा घ्यावे.`;
+    }
+
+    const precautions = `
+
+*महत्त्वाच्या सूचना (पथ्य):*
+• औषध घेण्यापूर्वी आणि घेतल्यानंतर किमान *२० मिनिटे* काहीही खाऊ किंवा पिऊ नये (पाणी सुद्धा नाही).
+• औषधाच्या बाटल्या उन्हापासून व तीव्र वासाच्या पदार्थांपासून (कापूर, अत्तर, कॉफी, कच्चा कांदा/लसूण) दूर ठेवाव्यात.
+
+🏥 *रुख्माई होमिओपॅथीक क्लिनीक*
+डॉ. प्रदीप दि. भारंबे (B.H.M.S.)
+वेळ: सकाळी ९ ते १ | संध्याकाळी ५ ते ९
+संपर्क: 9096737367`;
+
+    const fullMsg = `${greeting}${medLine}\n${instructions}${precautions}`;
+    const encodedMsg = encodeURIComponent(fullMsg);
+
+    let waUrl = `https://wa.me/?text=${encodedMsg}`;
+    if (rawMobile.length === 10) {
+      waUrl = `https://wa.me/91${rawMobile}?text=${encodedMsg}`;
+    } else if (rawMobile.length === 12 && rawMobile.startsWith('91')) {
+      waUrl = `https://wa.me/${rawMobile}?text=${encodedMsg}`;
+    }
+
+    window.open(waUrl, '_blank');
+  }
+</script>
+
+  <script>
   // Case Analysis रिपोर्ट तयार होताच त्यावर WhatsApp व Copy बटण आपोआप जोडणारा कोड
   const waButtonObserver = new MutationObserver(function() {
     const resultBox = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
