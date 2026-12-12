@@ -1266,4 +1266,172 @@ function loadSampleCase() {
 }
 </script>
 </body>
+  <!-- Book Reader Modal -->
+<div id="book-reader-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
+  <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-teal-200">
+    <!-- Header -->
+    <div class="bg-teal-800 text-white px-4 py-3 flex items-center justify-between gap-2">
+      <div class="truncate">
+        <h3 id="reader-book-title" class="font-bold text-sm md:text-base truncate">पुस्तक वाचन</h3>
+        <p id="reader-page-info" class="text-xs text-teal-200">पान 1 / 1</p>
+      </div>
+      <button type="button" onclick="closeBookReader()" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1 rounded-lg text-sm font-bold">✕ बंद करा</button>
+    </div>
+
+    <!-- Search inside book -->
+    <div class="bg-teal-50 px-3 py-2 border-b border-teal-100 flex items-center gap-2">
+      <input type="text" id="reader-search-input" placeholder="या पुस्तकात औषध किंवा लक्षण शोधा..." class="flex-1 text-xs md:text-sm px-3 py-1.5 rounded-lg border border-teal-200 focus:outline-none focus:border-teal-600" onkeyup="if(event.key==='Enter') searchInReader()">
+      <button type="button" onclick="searchInReader()" class="bg-teal-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">शोधा</button>
+    </div>
+
+    <!-- Content Area -->
+    <div id="reader-content-area" class="p-4 overflow-y-auto flex-1 text-slate-800 text-sm md:text-base leading-relaxed whitespace-pre-wrap font-serif bg-[#fdfcf8]"></div>
+
+    <!-- Pagination Footer -->
+    <div class="bg-slate-100 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+      <button type="button" id="reader-prev-btn" onclick="changeReaderPage(-1)" class="bg-white border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs md:text-sm font-semibold disabled:opacity-40">◀ मागील पान</button>
+      <div class="flex items-center gap-1 text-xs text-slate-600">
+        <span>पान:</span>
+        <input type="number" id="reader-jump-input" min="1" class="w-14 px-2 py-1 border border-slate-300 rounded text-center" onchange="jumpToReaderPage(this.value)">
+      </div>
+      <button type="button" id="reader-next-btn" onclick="changeReaderPage(1)" class="bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs md:text-sm font-semibold disabled:opacity-40">पुढील पान ▶</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  let readerPages = [];
+  let currentReaderPage = 0;
+
+  // लायब्ररीतील पुस्तकांच्या नावांवर क्लिक करण्याची सुविधा आपोआप जोडणे
+  function attachBookClickHandlers() {
+    const libraryContainer = document.getElementById('books-list') || document.getElementById('library-list') || document.getElementById('view-library');
+    if (!libraryContainer) return;
+
+    const items = libraryContainer.querySelectorAll('div, li');
+    items.forEach(el => {
+      if (el.dataset.readerBound) return;
+      const text = el.innerText || '';
+      if (text.includes('.pdf') || text.includes('पाने') || text.includes('pages')) {
+        const titleEl = el.querySelector('h4, h3, strong, .font-semibold, .font-bold') || el;
+        if (titleEl && !titleEl.dataset.readerBound) {
+          titleEl.style.cursor = 'pointer';
+          titleEl.title = 'पुस्तक वाचण्यासाठी टॅप करा';
+          titleEl.dataset.readerBound = 'true';
+          titleEl.addEventListener('click', function(e) {
+            if (e.target.tagName === 'BUTTON') return;
+            const rawTitle = titleEl.innerText.split('\n')[0].replace(/📖|📄|🗑️/g, '').trim();
+            openBookFromIndexedDB(rawTitle);
+          });
+        }
+      }
+    });
+  }
+
+  // IndexedDB मधून निवडलेले पुस्तक शोधून उघडणे
+  function openBookFromIndexedDB(bookNameQuery) {
+    const req = indexedDB.open('RukhmaiLibraryDB');
+    req.onsuccess = function(e) {
+      const db = e.target.result;
+      const storeNames = Array.from(db.objectStoreNames);
+      if (!storeNames.length) { alert('लायब्ररी डेटाबेस सापडला नाही.'); return; }
+      const tx = db.transaction(storeNames[0], 'readonly');
+      const store = tx.objectStore(storeNames[0]);
+      const getAll = store.getAll();
+      getAll.onsuccess = function() {
+        const books = getAll.result || [];
+        const found = books.find(b => {
+          const name = (b.name || b.title || '').toLowerCase();
+          return name && (bookNameQuery.toLowerCase().includes(name) || name.includes(bookNameQuery.toLowerCase()));
+        });
+        if (!found) {
+          alert('या पुस्तकाचा मजकूर सापडला नाही.');
+          return;
+        }
+        const fullText = found.content || found.text || (Array.isArray(found.pages) ? found.pages.join('\n\n--- पान ---\n\n') : '');
+        if (!fullText.trim()) {
+          alert('हे पुस्तक स्कॅन केलेले (Image PDF) असल्याने यातून मजकूर वाचता येणार नाही.');
+          return;
+        }
+        // दर ३००० अक्षरांचे एक सुटसुटीत पान तयार करणे (वेगवान लोडिंगसाठी)
+        readerPages = [];
+        const chunkSize = 3000;
+        for (let i = 0; i < fullText.length; i += chunkSize) {
+          readerPages.push(fullText.slice(i, i + chunkSize));
+        }
+        currentReaderPage = 0;
+        document.getElementById('reader-book-title').innerText = '📖 ' + (found.name || found.title || 'पुस्तक वाचन');
+        document.getElementById('reader-search-input').value = '';
+        renderReaderPage();
+        document.getElementById('book-reader-modal').classList.remove('hidden');
+      };
+    };
+  }
+
+  function renderReaderPage(highlightTerm = '') {
+    const total = readerPages.length || 1;
+    document.getElementById('reader-page-info').innerText = `भाग ${currentReaderPage + 1} / ${total}`;
+    document.getElementById('reader-jump-input').value = currentReaderPage + 1;
+    document.getElementById('reader-jump-input').max = total;
+    document.getElementById('reader-prev-btn').disabled = currentReaderPage <= 0;
+    document.getElementById('reader-next-btn').disabled = currentReaderPage >= total - 1;
+
+    const area = document.getElementById('reader-content-area');
+    let content = readerPages[currentReaderPage] || '';
+    if (highlightTerm) {
+      const safeTerm = highlightTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escaped = content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      area.innerHTML = escaped.replace(new RegExp(`(${safeTerm})`, 'gi'), '<mark class="bg-amber-300 px-1 rounded font-bold">$1</mark>');
+    } else {
+      area.textContent = content;
+    }
+    area.scrollTop = 0;
+  }
+
+  function changeReaderPage(delta) {
+    const next = currentReaderPage + delta;
+    if (next >= 0 && next < readerPages.length) {
+      currentReaderPage = next;
+      renderReaderPage(document.getElementById('reader-search-input').value.trim());
+    }
+  }
+
+  function jumpToReaderPage(val) {
+    const num = parseInt(val, 10) - 1;
+    if (!isNaN(num) && num >= 0 && num < readerPages.length) {
+      currentReaderPage = num;
+      renderReaderPage(document.getElementById('reader-search-input').value.trim());
+    }
+  }
+
+  function searchInReader() {
+    const q = document.getElementById('reader-search-input').value.trim().toLowerCase();
+    if (!q) { renderReaderPage(); return; }
+    // सध्याच्या पानानंतर पुढे शब्द कुठे आहे ते शोधणे
+    for (let i = currentReaderPage + 1; i < readerPages.length; i++) {
+      if (readerPages[i].toLowerCase().includes(q)) {
+        currentReaderPage = i;
+        renderReaderPage(q);
+        return;
+      }
+    }
+    // सुरुवातीपासून शोधणे
+    for (let i = 0; i <= currentReaderPage; i++) {
+      if (readerPages[i].toLowerCase().includes(q)) {
+        currentReaderPage = i;
+        renderReaderPage(q);
+        return;
+      }
+    }
+    alert('या पुस्तकात हा शब्द सापडला नाही.');
+  }
+
+  function closeBookReader() {
+    document.getElementById('book-reader-modal').classList.add('hidden');
+  }
+
+  // लायब्ररी उघडल्यावर आपोआप पुस्तकांवर क्लिक जोडणे
+  setInterval(attachBookClickHandlers, 1500);
+</script>
+
 </html>
