@@ -1511,6 +1511,144 @@ ${libraryContext || 'Use standard classical Materia Medica, Synthesis Repertory,
     if (!audioSource && !clinicalNotes) {
       alert('Please upload/record an audio file OR enter clinical notes first.');
       return;
+<script>
+  window.rukhmaiAudioFile = null;
+  window.rukhmaiRecordedBlob = null;
+  window.rukhmaiRecorder = null;
+  window.rukhmaiAudioChunks = [];
+  window.rukhmaiTimer = null;
+
+  // ऑडिओ फाईल निवडल्यावर ती साठवणे
+  document.addEventListener('change', function(e) {
+    const inp = e.target;
+    if (inp && inp.type === 'file' && inp.files && inp.files[0]) {
+      const f = inp.files[0];
+      if (/\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(f.name) || (f.type && f.type.startsWith('audio/'))) {
+        window.rukhmaiAudioFile = f;
+        window.rukhmaiRecordedBlob = null;
+      }
+    }
+  }, true);
+
+  // सर्व मुख्य बटणे (Analyze Case with AI, Start Recording, Stop) थेट हाताळणे
+  document.addEventListener('click', async function(e) {
+    const btn = e.target.closest('button, a, div[role="button"]');
+    if (!btn) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+
+    if (txt.toLowerCase().includes('analyze case with ai')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      startFinalRukhmaiAnalysis();
+      return;
+    }
+
+    if (txt.includes('Start Recording')) {
+      e.preventDefault();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        window.rukhmaiRecorder = new MediaRecorder(stream);
+        window.rukhmaiAudioChunks = [];
+        window.rukhmaiRecorder.ondataavailable = ev => { if (ev.data.size > 0) window.rukhmaiAudioChunks.push(ev.data); };
+        window.rukhmaiRecorder.onstop = () => {
+          window.rukhmaiRecordedBlob = new Blob(window.rukhmaiAudioChunks, { type: 'audio/webm' });
+          window.rukhmaiAudioFile = null;
+          stream.getTracks().forEach(t => t.stop());
+        };
+        window.rukhmaiRecorder.start();
+        let sec = 0;
+        const timerEl = Array.from(document.querySelectorAll('div, span, p')).find(el => /^\d{2}:\d{2}$/.test(el.innerText.trim()));
+        clearInterval(window.rukhmaiTimer);
+        window.rukhmaiTimer = setInterval(() => {
+          sec++;
+          if (timerEl) {
+            timerEl.innerText = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+          }
+        }, 1000);
+      } catch (err) {
+        alert('Microphone error: ' + err.message);
+      }
+    } else if (txt === 'Stop' || txt.includes('■ Stop')) {
+      e.preventDefault();
+      if (window.rukhmaiRecorder && window.rukhmaiRecorder.state !== 'inactive') {
+        window.rukhmaiRecorder.stop();
+        clearInterval(window.rukhmaiTimer);
+        alert('Audio recorded! Now tap "Analyze Case with AI".');
+      }
+    }
+  }, true);
+
+  function fileToBase64Async(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  async function fetchClinicBooksContext(notesText) {
+    try {
+      const db = await new Promise((resolve, reject) => {
+        const req = indexedDB.open('RukhmaiEnglishLibraryDB', 1);
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+      return await new Promise((resolve) => {
+        const tx = db.transaction('books', 'readonly');
+        const req = tx.objectStore('books').getAll();
+        req.onsuccess = function() {
+          const books = req.result || [];
+          if (!books.length) { resolve(''); return; }
+          const keywords = (notesText || '').toLowerCase().split(/\W+/).filter(w => w.length > 3);
+          let excerpts = [];
+          books.slice(0, 25).forEach(b => {
+            if (!b.content) return;
+            let snippet = '';
+            for (const kw of keywords) {
+              const idx = b.content.toLowerCase().indexOf(kw);
+              if (idx !== -1) {
+                snippet = b.content.slice(Math.max(0, idx - 300), idx + 900);
+                break;
+              }
+            }
+            if (!snippet) snippet = b.content.slice(0, 800);
+            excerpts.push(`[Book: ${b.title} | Category: ${b.category}]\n${snippet}`);
+          });
+          resolve(excerpts.join('\n\n---\n\n').slice(0, 18000));
+        };
+        req.onerror = () => resolve('');
+      });
+    } catch (e) {
+      return '';
+    }
+  }
+
+  async function startFinalRukhmaiAnalysis() {
+    const apiKey = localStorage.getItem('gemini_api_key') || localStorage.getItem('rukhmai_api_key') || localStorage.getItem('GEMINI_API_KEY') || localStorage.getItem('apiKey');
+    if (!apiKey) {
+      alert('Please set your Google Gemini API Key first.');
+      return;
+    }
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'));
+    const patientName = (inputs[0] && inputs[0].value.trim()) || 'Patient';
+    const ageGender = (inputs[1] && inputs[1].value.trim()) || 'Not specified';
+    const notesEl = document.querySelector('textarea');
+    const clinicalNotes = (notesEl && notesEl.value.trim()) || '';
+
+    if (!window.rukhmaiAudioFile && !window.rukhmaiRecordedBlob) {
+      document.querySelectorAll('input[type="file"]').forEach(inp => {
+        if (inp.files && inp.files[0] && /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(inp.files[0].name)) {
+          window.rukhmaiAudioFile = inp.files[0];
+        }
+      });
+    }
+
+    const audioSource = window.rukhmaiAudioFile || window.rukhmaiRecordedBlob;
+    if (!audioSource && !clinicalNotes) {
+      alert('Please upload/record an audio file OR enter clinical notes first.');
+      return;
     }
 
     let resultBox = document.getElementById('rukhmai-ai-result-card');
@@ -1529,7 +1667,7 @@ ${libraryContext || 'Use standard classical Materia Medica, Synthesis Repertory,
     resultBox.scrollIntoView({ behavior: 'smooth' });
 
     try {
-      const libraryContext = await getRelevantLibraryExcerpts(clinicalNotes);
+      const libraryContext = await fetchClinicBooksContext(clinicalNotes);
       const promptText = `You are a senior classical and modern Homoeopathic Consultant assisting Dr. Pradeep D. Bharambe (B.H.M.S.) at Rukhmai Homoeopathic Clinic.
 Analyze the attached patient consultation audio (which may be in Marathi, Hindi, or English) and clinical notes, cross-referencing the clinic's reference library excerpts provided below.
 
@@ -1551,7 +1689,7 @@ ${libraryContext || 'Use standard classical Materia Medica, Synthesis Repertory,
 
       const parts = [{ text: promptText }];
       if (audioSource) {
-        const base64Audio = await blobToBase64(audioSource);
+        const base64Audio = await fileToBase64Async(audioSource);
         let mimeType = audioSource.type || 'audio/mp3';
         if (audioSource.name) {
           const ext = audioSource.name.split('.').pop().toLowerCase();
@@ -1600,5 +1738,6 @@ ${libraryContext || 'Use standard classical Materia Medica, Synthesis Repertory,
     }
   }
 </script>
+
 </body>
 </html>
