@@ -1,6 +1,187 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+  window.loadedOfflineAudioBlob = null;
+  window.loadedOfflineAudioName = '';
+
+  // Offline Cases साठी IndexedDB उघडणे
+  function openOfflineCasesDB() {
+    return new Promise((resolve, reject) => {
+      const req = indexedDB.open('RukhmaiOfflineCasesDB', 1);
+      req.onupgradeneeded = function(e) {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('offline_cases')) {
+          db.createObjectStore('offline_cases', { keyPath: 'id', autoIncrement: true });
+        }
+      };
+      req.onsuccess = e => resolve(e.target.result);
+      req.onerror = e => reject(e.target.error);
+    });
+  }
+
+  // Save Offline बटणावर क्लिक ओळखणे
+  window.addEventListener('click', function(e) {
+    const btn = e.target.closest('button, a, div[role="button"]');
+    if (!btn) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (txt.includes('save offline')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      saveCurrentCaseOffline();
+    }
+  }, true);
+
+  // सध्याची केस (नाव, नोट्स व ऑडिओसह) सेव्ह करणे
+  async function saveCurrentCaseOffline() {
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'));
+    const patientName = (inputs[0] && inputs[0].value.trim()) || 'Unnamed Patient';
+    const ageGender = (inputs[1] && inputs[1].value.trim()) || '';
+    const mobile = (inputs[2] && inputs[2].value.trim()) || '';
+    const notesEl = document.querySelector('textarea');
+    const clinicalNotes = (notesEl && notesEl.value.trim()) || '';
+
+    let audioBlob = window.loadedOfflineAudioBlob || window.rukhmaiRecordedBlob || null;
+    let audioName = window.loadedOfflineAudioName || (audioBlob ? 'Recorded_Audio.webm' : '');
+
+    if (!audioBlob) {
+      document.querySelectorAll('input[type="file"]').forEach(inp => {
+        if (inp.files && inp.files[0] && /\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(inp.files[0].name)) {
+          audioBlob = inp.files[0];
+          audioName = inp.files[0].name;
+        }
+      });
+    }
+
+    if (!audioBlob && !clinicalNotes && patientName === 'Unnamed Patient') {
+      alert('Please enter patient details, clinical notes, or select an audio file before saving offline.');
+      return;
+    }
+
+    try {
+      const db = await openOfflineCasesDB();
+      const caseRecord = {
+        patientName: patientName,
+        ageGender: ageGender,
+        mobile: mobile,
+        clinicalNotes: clinicalNotes,
+        audioBlob: audioBlob,
+        audioName: audioName,
+        savedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+      };
+
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction('offline_cases', 'readwrite');
+        tx.objectStore('offline_cases').add(caseRecord);
+        tx.oncomplete = resolve;
+        tx.onerror = reject;
+      });
+
+      alert(`✅ Case for "${patientName}" saved offline successfully!`);
+      renderOfflineCasesList();
+    } catch (err) {
+      alert('Error saving offline case: ' + err.message);
+    }
+  }
+
+  // सेव्ह केलेल्या सर्व ऑफलाइन केसेसची यादी दाखवणे
+  async function renderOfflineCasesList() {
+    try {
+      const db = await openOfflineCasesDB();
+      const cases = await new Promise((resolve) => {
+        const tx = db.transaction('offline_cases', 'readonly');
+        const req = tx.objectStore('offline_cases').getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => resolve([]);
+      });
+
+      let panel = document.getElementById('offline-cases-panel');
+      if (!cases.length) {
+        if (panel) panel.remove();
+        return;
+      }
+
+      if (!panel) {
+        panel = document.createElement('div');
+        panel.id = 'offline-cases-panel';
+        panel.className = 'max-w-4xl mx-auto my-5 p-4 bg-amber-50/70 rounded-2xl border border-amber-200 shadow-sm';
+        const saveBtn = Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').toLowerCase().includes('save offline'));
+        const targetContainer = (saveBtn && saveBtn.closest('section, div.bg-white, main')) || document.querySelector('main') || document.body;
+        targetContainer.appendChild(panel);
+      }
+
+      panel.innerHTML = `
+        <h4 class="text-sm font-bold text-amber-900 mb-3 flex items-center justify-between">
+          <span>📦 Saved Offline Cases (${cases.length})</span>
+          <span class="text-[11px] font-normal text-amber-700">Tap "Load & Analyze" when online</span>
+        </h4>
+        <div class="space-y-2.5">
+          ${cases.slice().reverse().map(c => `
+            <div class="bg-white p-3 rounded-xl border border-amber-200 flex items-center justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <p class="font-bold text-slate-800 text-sm truncate">${c.patientName} ${c.ageGender ? `(${c.ageGender})` : ''}</p>
+                <p class="text-xs text-slate-500 truncate">${c.audioName ? '🎵 ' + c.audioName : '📝 Text Notes Only'} • ${c.savedAt}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" onclick="loadAndAnalyzeOfflineCase(${c.id})" class="bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">✨ Analyze</button>
+                <button type="button" onclick="deleteOfflineCase(${c.id})" class="bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg">✕</button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    } catch (e) {}
+  }
+
+  // सेव्ह केलेली केस फॉर्ममध्ये भरून थेट AI विश्लेषण सुरू करणे
+  async function loadAndAnalyzeOfflineCase(id) {
+    const db = await openOfflineCasesDB();
+    const record = await new Promise((resolve) => {
+      const req = db.transaction('offline_cases', 'readonly').objectStore('offline_cases').get(id);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+    if (!record) return;
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'));
+    if (inputs[0]) inputs[0].value = record.patientName || '';
+    if (inputs[1]) inputs[1].value = record.ageGender || '';
+    if (inputs[2]) inputs[2].value = record.mobile || '';
+    const notesEl = document.querySelector('textarea');
+    if (notesEl) notesEl.value = record.clinicalNotes || '';
+
+    if (record.audioBlob) {
+      try {
+        const fileObj = new File([record.audioBlob], record.audioName || 'offline_audio.mp3', { type: record.audioBlob.type || 'audio/mp3' });
+        const dt = new DataTransfer();
+        dt.items.add(fileObj);
+        document.querySelectorAll('input[type="file"]').forEach(inp => {
+          const acc = (inp.accept || '').toLowerCase();
+          if (acc.includes('audio') || acc.includes('mp3') || !acc.includes('pdf')) {
+            inp.files = dt.files;
+          }
+        });
+        window.loadedOfflineAudioBlob = fileObj;
+        window.loadedOfflineAudioName = fileObj.name;
+      } catch (e) {}
+    }
+
+    if (typeof runDirectRukhmaiAnalysis === 'function') {
+      runDirectRukhmaiAnalysis();
+    }
+  }
+
+  async function deleteOfflineCase(id) {
+    if (!confirm('Delete this saved offline case?')) return;
+    const db = await openOfflineCasesDB();
+    const tx = db.transaction('offline_cases', 'readwrite');
+    tx.objectStore('offline_cases').delete(id);
+    tx.oncomplete = renderOfflineCasesList;
+  }
+
+  window.addEventListener('load', renderOfflineCasesList);
+</script>
+
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <meta name="theme-color" content="#0f766e">
