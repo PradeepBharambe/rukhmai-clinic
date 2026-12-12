@@ -1490,6 +1490,85 @@ function loadSampleCase() {
 
   // लायब्ररी उघडल्यावर आपोआप पुस्तकांवर क्लिक जोडणे
   setInterval(attachBookClickHandlers, 1500);
+  async function openBookFromIndexedDB(bookNameQuery) {
+    const query = bookNameQuery.toLowerCase().trim();
+    let allRecords = [];
+
+    // १. सर्व IndexedDB मधील सर्व रेकॉर्ड्स गोळा करणे
+    if (window.indexedDB && indexedDB.databases) {
+      try {
+        const dbs = await indexedDB.databases();
+        for (const dbInfo of dbs) {
+          if (!dbInfo.name) continue;
+          const recs = await new Promise((resolve) => {
+            const req = indexedDB.open(dbInfo.name);
+            req.onsuccess = function(e) {
+              const db = e.target.result;
+              const stores = Array.from(db.objectStoreNames);
+              if (!stores.length) { resolve([]); return; }
+              let collected = [], done = 0;
+              stores.forEach(s => {
+                try {
+                  const tx = db.transaction(s, 'readonly');
+                  const getAll = tx.objectStore(s).getAll();
+                  getAll.onsuccess = function() {
+                    if (Array.isArray(getAll.result)) collected.push(...getAll.result);
+                    done++; if (done === stores.length) resolve(collected);
+                  };
+                  getAll.onerror = function() { done++; if (done === stores.length) resolve(collected); };
+                } catch (err) { done++; if (done === stores.length) resolve(collected); }
+              });
+            };
+            req.onerror = function() { resolve([]); };
+          });
+          allRecords.push(...recs);
+        }
+      } catch (e) {}
+    }
+
+    // २. ज्या रेकॉर्डमध्ये पुस्तकाचे नाव (जसे ROH part 2) जुळते ते शोधणे
+    let foundBook = allRecords.find(item => {
+      if (!item || typeof item !== 'object') return false;
+      return Object.values(item).some(val =>
+        typeof val === 'string' && val.length < 200 &&
+        (val.toLowerCase().includes(query) || (val.trim().length > 2 && query.includes(val.toLowerCase().trim())))
+      );
+    });
+
+    if (!foundBook) {
+      alert('या पुस्तकाचा मजकूर सापडला नाही. उपलब्ध रेकॉर्ड्स: ' + allRecords.length);
+      return;
+    }
+
+    // ३. त्या पुस्तकातील सर्वात मोठा मजकूर (Text) आपोआप काढणे
+    let fullText = '';
+    function extractLongestText(obj) {
+      if (typeof obj === 'string') {
+        if (obj.length > fullText.length && obj.length > 200) fullText = obj;
+      } else if (Array.isArray(obj)) {
+        const joined = obj.map(x => typeof x === 'string' ? x : (x && typeof x === 'object' ? Object.values(x).filter(v => typeof v === 'string').join(' ') : '')).join('\n\n--- पान ---\n\n');
+        if (joined.length > fullText.length && joined.length > 200) fullText = joined;
+      } else if (obj && typeof obj === 'object') {
+        Object.values(obj).forEach(v => extractLongestText(v));
+      }
+    }
+    extractLongestText(foundBook);
+
+    if (!fullText.trim()) {
+      alert('हे पुस्तक स्कॅन केलेले (Image PDF) असल्याने यातून मजकूर वाचता येणार नाही.');
+      return;
+    }
+
+    readerPages = [];
+    for (let i = 0; i < fullText.length; i += 3000) {
+      readerPages.push(fullText.slice(i, i + 3000));
+    }
+    currentReaderPage = 0;
+    document.getElementById('reader-book-title').innerText = '📖 ' + bookNameQuery;
+    document.getElementById('reader-search-input').value = '';
+    renderReaderPage();
+    document.getElementById('book-reader-modal').classList.remove('hidden');
+  }
 </script>
 
 </html>
