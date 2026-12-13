@@ -1,6 +1,119 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <style>
+  /* १. हेडरमधील क्लिनिक लोगो अधिक उठावदार करणे */
+  header img, header svg, header .rounded-xl, header .rounded-lg {
+    background-color: rgba(255, 255, 255, 0.94) !important;
+    border: 2px solid #fbbf24 !important;
+    border-radius: 14px !important;
+    padding: 4px !important;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22) !important;
+  }
+
+  /* २. वरचे तिन्ही नेव्हिगेशन टॅब्स एकाच नजरेत स्पष्ट दाखवणे */
+  nav, [role="tablist"], .overflow-x-auto {
+    display: grid !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    overflow: visible !important;
+    gap: 2px !important;
+  }
+  nav button, [role="tablist"] button {
+    font-size: 11.5px !important;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+    justify-content: center !important;
+  }
+
+  /* ३. Clinical Observation Chips स्टाईल */
+  .rukhmai-chip {
+    background: #f0fdfa;
+    color: #115e59;
+    border: 1px solid #99f6e4;
+    border-radius: 9999px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    user-select: none;
+  }
+  .rukhmai-chip:active {
+    background: #0d9488;
+    color: #ffffff;
+    transform: scale(0.96);
+  }
+</style>
+
+<script>
+  function applyRukhmaiHomepageUpgrades() {
+    // १. Library: 0 Books अद्ययावत करून खऱ्या पुस्तकांची संख्या दाखवणे
+    try {
+      const req = indexedDB.open('RukhmaiEnglishLibraryDB', 1);
+      req.onsuccess = function(e) {
+        const db = e.target.result;
+        if (!db.objectStoreNames.contains('books')) return;
+        const countReq = db.transaction('books', 'readonly').objectStore('books').count();
+        countReq.onsuccess = function() {
+          const totalBooks = countReq.result || 0;
+          document.querySelectorAll('span, div, p, button').forEach(el => {
+            if (el.children.length === 0 && /Library:\s*0\s*Books/i.test(el.textContent)) {
+              el.textContent = `📚 Library: ${totalBooks} Books Ready`;
+            }
+          });
+        };
+      };
+    } catch (e) {}
+
+    // २. Age/Gender आणि Mobile हे रकाने एकाच ओळीत शेजारी-शेजारी (Compact) करणे + Clear बटण
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'))
+      .filter(inp => inp.id !== 'wa-remedy-name' && inp.type !== 'file' && inp.type !== 'search');
+
+    if (inputs.length >= 3 && !document.getElementById('rukhmai-compact-row')) {
+      const nameBlock = inputs[0].closest('div');
+      const ageBlock = inputs[1].closest('div');
+      const mobileBlock = inputs[2].closest('div');
+
+      if (nameBlock && ageBlock && mobileBlock && ageBlock !== mobileBlock) {
+        const rowWrapper = document.createElement('div');
+        rowWrapper.id = 'rukhmai-compact-row';
+        rowWrapper.className = 'grid grid-cols-2 gap-2.5 mt-2.5';
+        ageBlock.parentNode.insertBefore(rowWrapper, ageBlock);
+        rowWrapper.appendChild(ageBlock);
+        rowWrapper.appendChild(mobileBlock);
+      }
+
+      // Clear / New Case बटण जोडणे
+      const patientCard = inputs[0].closest('section, .bg-white');
+      const heading = patientCard && patientCard.querySelector('h2, h3');
+      if (heading && !document.getElementById('rukhmai-clear-case-btn')) {
+        heading.classList.add('flex', 'items-center', 'justify-between');
+        const clearBtn = document.createElement('button');
+        clearBtn.id = 'rukhmai-clear-case-btn';
+        clearBtn.type = 'button';
+        clearBtn.className = 'text-[11px] font-semibold bg-teal-50 hover:bg-teal-100 text-teal-800 px-2.5 py-1 rounded-lg border border-teal-200';
+        clearBtn.innerHTML = '🔄 New Case';
+        clearBtn.onclick = function() {
+          inputs.forEach(inp => inp.value = '');
+          const ta = document.querySelector('textarea');
+          if (ta) ta.value = '';
+          window.rukhmaiAudioFile = null;
+          window.rukhmaiRecordedBlob = null;
+          window.loadedOfflineAudioBlob = null;
+          document.querySelectorAll('input[type="file"]').forEach(f => f.value = '');
+          const res = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
+          if (res) res.remove();
+        };
+        heading.appendChild(clearBtn);
+      }
+    }
+
+    // ३. Clinical Notes बॉक्सच्या वर Quick Observation Chips जोडणे
+    const notesArea
+
   <script>
   // केस विश्लेषण पूर्ण होताच औषध घेण्याच्या सूचना (Dosage Instructions) पाठवण्याचा बॉक्स जोडणे
   const dosageBoxObserver = new MutationObserver(function() {
