@@ -1,4 +1,61 @@
 <script>
+  // तिन्ही टॅब्सची आतील पट्टी पूर्ण १००% रुंदीत पसरवून नावे स्पष्ट दाखवणे
+  function expandThreeTabsFullWidth() {
+    const firstTab = Array.from(document.querySelectorAll('button, a')).find(el =>
+      /new case|lew c/i.test((el.textContent || '').trim())
+    );
+    if (!firstTab || !firstTab.parentElement) return;
+
+    const tabBar = firstTab.parentElement;
+    // आतील पट्टी आणि तिच्या बाहेरील कंटेनरला पूर्ण १००% रुंदी देणे
+    tabBar.style.setProperty('display', 'grid', 'important');
+    tabBar.style.setProperty('grid-template-columns', 'repeat(3, 1fr)', 'important');
+    tabBar.style.setProperty('width', '100%', 'important');
+    tabBar.style.setProperty('min-width', '100%', 'important');
+    tabBar.style.setProperty('max-width', '100%', 'important');
+    tabBar.style.setProperty('gap', '6px', 'important');
+    tabBar.style.setProperty('box-sizing', 'border-box', 'important');
+
+    if (tabBar.parentElement) {
+      tabBar.parentElement.style.setProperty('display', 'block', 'important');
+      tabBar.parentElement.style.setProperty('width', '100%', 'important');
+    }
+
+    const visibleBtns = Array.from(tabBar.children).filter(el => el.style.display !== 'none');
+    if (visibleBtns[0]) visibleBtns[0].innerHTML = '🎙️ New Case';
+    if (visibleBtns[1]) {
+      const m = (visibleBtns[1].textContent || '').match(/(\d+)/);
+      const count = m ? m[1] : '23';
+      visibleBtns[1].innerHTML = `📚 Library (${count})`;
+    }
+    if (visibleBtns[2]) visibleBtns[2].innerHTML = '🔄 Follow-up';
+
+    visibleBtns.forEach(btn => {
+      btn.style.setProperty('width', '100%', 'important');
+      btn.style.setProperty('min-width', '0', 'important');
+      btn.style.setProperty('padding', '9px 4px', 'important');
+      btn.style.setProperty('font-size', '12px', 'important');
+      btn.style.setProperty('font-weight', '600', 'important');
+      btn.style.setProperty('white-space', 'nowrap', 'important');
+      btn.style.setProperty('overflow', 'visible', 'important');
+      btn.style.setProperty('display', 'flex', 'important');
+      btn.style.setProperty('align-items', 'center', 'important');
+      btn.style.setProperty('justify-content', 'center', 'important');
+    });
+  }
+
+  const expandTabsObserver = new MutationObserver(expandThreeTabsFullWidth);
+  window.addEventListener('DOMContentLoaded', () => {
+    expandThreeTabsFullWidth();
+    expandTabsObserver.observe(document.body, { childList: true, subtree: true });
+  });
+  window.addEventListener('load', () => {
+    expandThreeTabsFullWidth();
+    setTimeout(expandThreeTabsFullWidth, 400);
+    setTimeout(expandThreeTabsFullWidth, 1200);
+  });
+</script>
+<script>
   // वरचे तिन्ही टॅब्स मोबाईलच्या एकाच स्क्रीनमध्ये अजिबात न कापता बसवणे
   function fitAllThreeTabsOnMobile() {
     const newCaseBtn = Array.from(document.querySelectorAll('button, a')).find(el =>
