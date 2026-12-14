@@ -1,3 +1,146 @@
+<style>
+  /* १. वरचे तिन्ही टॅब्स मोबाईलच्या एकाच स्क्रीनमध्ये स्पष्ट बसवण्यासाठी */
+  nav, [role="tablist"] {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    justify-content: space-between !important;
+    gap: 4px !important;
+    padding: 6px 8px !important;
+    overflow-x: hidden !important;
+  }
+  nav button, nav a, [role="tablist"] button {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    padding: 7px 4px !important;
+    font-size: 11px !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  /* ३. 'Analyze Case with AI' आणि 'Save Offline' ही दोन्ही बटणे एकाच रांगेत (Side-by-Side) आणणे */
+  .rukhmai-action-row {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 8px !important;
+    margin-top: 10px !important;
+    margin-bottom: 10px !important;
+  }
+  .rukhmai-action-row > button {
+    flex: 1 1 50% !important;
+    width: 50% !important;
+    margin: 0 !important;
+    padding: 11px 6px !important;
+    font-size: 13px !important;
+    line-height: 1.25 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+  }
+
+  /* ४. झटपट क्लिनिकल टॅग्स (Quick Clinical Chips) डिझाईन */
+  #rukhmai-quick-chips-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 6px 0 8px 0;
+  }
+  .rukhmai-chip-btn {
+    background: #f0fdfa;
+    color: #0f766e;
+    border: 1px solid #99f6e4;
+    border-radius: 9999px;
+    padding: 4px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  .rukhmai-chip-btn:active {
+    background: #ccfbf1;
+  }
+</style>
+
+<script>
+  function enhanceRukhmaiHomePage() {
+    try {
+      // २. 'Library: 0 Books' ला वरच्या खऱ्या पुस्तकांच्या संख्येशी सिंक करणे
+      let realBookCount = 0;
+      const topLibBtn = Array.from(document.querySelectorAll('button, a, span')).find(el =>
+        el.children.length <= 2 && /My Library\s*\(\s*\d+\s*\)/i.test(el.textContent)
+      );
+      if (topLibBtn) {
+        const m = topLibBtn.textContent.match(/\((\s*\d+\s*)\)/);
+        if (m) realBookCount = parseInt(m[1].trim(), 10) || 0;
+      }
+
+      if (realBookCount > 0) {
+        document.querySelectorAll('span, div, p, badge').forEach(el => {
+          if (el.children.length <= 1 && el.textContent && /Library:\s*0\s*Books/i.test(el.textContent)) {
+            el.textContent = el.textContent.replace(/Library:\s*0\s*Books/i, `Library: ${realBookCount} Books`);
+          }
+        });
+      }
+
+      // ३. 'Analyze Case with AI' आणि 'Save Offline' बटणांना एकाच रांगेत जोडणे
+      const allBtns = Array.from(document.querySelectorAll('button'));
+      const analyzeBtn = allBtns.find(b => (b.textContent || '').toLowerCase().includes('analyze case with ai'));
+      const offlineBtn = allBtns.find(b => (b.textContent || '').toLowerCase().includes('save offline'));
+
+      if (analyzeBtn && offlineBtn && !analyzeBtn.parentElement.classList.contains('rukhmai-action-row')) {
+        const rowWrapper = document.createElement('div');
+        rowWrapper.className = 'rukhmai-action-row';
+        analyzeBtn.parentNode.insertBefore(rowWrapper, analyzeBtn);
+        rowWrapper.appendChild(analyzeBtn);
+        rowWrapper.appendChild(offlineBtn);
+      }
+
+      // ४. Clinical Notes बॉक्सच्या वर झटपट क्लिनिकल टॅग्स जोडणे
+      const notesArea = document.querySelector('textarea');
+      if (notesArea && !document.getElementById('rukhmai-quick-chips-bar')) {
+        const chipsBar = document.createElement('div');
+        chipsBar.id = 'rukhmai-quick-chips-bar';
+
+        const clinicalTags = [
+          { label: '+ Mind / ROH', text: 'Mind / Present State (ROH): ' },
+          { label: '+ 8-Box / Sensation', text: 'Sensation / Kingdom & Miasm: ' },
+          { label: '+ Metaphorical', text: 'Metaphorical Expression: ' },
+          { label: '+ Thermal', text: 'Thermal (Chilly / Hot): ' },
+          { label: '+ Modalities', text: 'Modalities (< / >): ' }
+        ];
+
+        clinicalTags.forEach(tag => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'rukhmai-chip-btn';
+          chip.textContent = tag.label;
+          chip.onclick = function() {
+            const cur = notesArea.value.trim();
+            notesArea.value = cur ? `${cur}\n${tag.text}` : tag.text;
+            notesArea.focus();
+          };
+          chipsBar.appendChild(chip);
+        });
+
+        notesArea.parentNode.insertBefore(chipsBar, notesArea);
+      }
+    } catch (e) {}
+  }
+
+  const homeEnhanceObserver = new MutationObserver(enhanceRukhmaiHomePage);
+  window.addEventListener('DOMContentLoaded', () => {
+    enhanceRukhmaiHomePage();
+    homeEnhanceObserver.observe(document.body, { childList: true, subtree: true });
+  });
+  window.addEventListener('load', () => {
+    enhanceRukhmaiHomePage();
+    setTimeout(enhanceRukhmaiHomePage, 500);
+    setTimeout(enhanceRukhmaiHomePage, 1500);
+  });
+</script>
 <script>
   // इमोजीसह 'Saved Cases' आणि 'Offline Queue' हे दोन्ही वरचे टॅब्स कायमचे लपवणे
   function forceHideDuplicateTabs() {
