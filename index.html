@@ -1,3 +1,57 @@
+<script>
+  // वरचे तिन्ही टॅब्स मोबाईलच्या एकाच स्क्रीनमध्ये अजिबात न कापता बसवणे
+  function fitAllThreeTabsOnMobile() {
+    const newCaseBtn = Array.from(document.querySelectorAll('button, a')).find(el =>
+      (el.textContent || '').toLowerCase().includes('new case')
+    );
+    if (!newCaseBtn || !newCaseBtn.parentElement) return;
+
+    const tabBar = newCaseBtn.parentElement;
+    tabBar.style.setProperty('display', 'grid', 'important');
+    tabBar.style.setProperty('grid-template-columns', 'repeat(3, minmax(0, 1fr))', 'important');
+    tabBar.style.setProperty('gap', '4px', 'important');
+    tabBar.style.setProperty('width', '100%', 'important');
+    tabBar.style.setProperty('max-width', '100%', 'important');
+    tabBar.style.setProperty('overflow-x', 'hidden', 'important');
+    tabBar.style.setProperty('padding', '4px', 'important');
+    tabBar.style.setProperty('box-sizing', 'border-box', 'important');
+
+    Array.from(tabBar.children).forEach(btn => {
+      if (btn.style.display === 'none') return;
+      const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim();
+      if (/new case analysis/i.test(txt)) {
+        btn.innerHTML = '🎙️ New Case';
+      } else if (/smart follow/i.test(txt)) {
+        btn.innerHTML = '🔄 Follow-up';
+      } else if (/my library/i.test(txt)) {
+        const m = txt.match(/\(\s*(\d+)\s*\)/);
+        const count = m ? m[1] : '23';
+        btn.innerHTML = `📚 Library (${count})`;
+      }
+
+      btn.style.setProperty('width', '100%', 'important');
+      btn.style.setProperty('min-width', '0', 'important');
+      btn.style.setProperty('padding', '8px 2px', 'important');
+      btn.style.setProperty('font-size', '11.5px', 'important');
+      btn.style.setProperty('white-space', 'nowrap', 'important');
+      btn.style.setProperty('text-align', 'center', 'important');
+      btn.style.setProperty('display', 'flex', 'important');
+      btn.style.setProperty('align-items', 'center', 'important');
+      btn.style.setProperty('justify-content', 'center', 'important');
+    });
+  }
+
+  const fitTabsObserver = new MutationObserver(fitAllThreeTabsOnMobile);
+  window.addEventListener('DOMContentLoaded', () => {
+    fitAllThreeTabsOnMobile();
+    fitTabsObserver.observe(document.body, { childList: true, subtree: true });
+  });
+  window.addEventListener('load', () => {
+    fitAllThreeTabsOnMobile();
+    setTimeout(fitAllThreeTabsOnMobile, 400);
+    setTimeout(fitAllThreeTabsOnMobile, 1200);
+  });
+</script>
 <style>
   /* १. वरचे तिन्ही टॅब्स मोबाईलच्या एकाच स्क्रीनमध्ये स्पष्ट बसवण्यासाठी */
   nav, [role="tablist"] {
