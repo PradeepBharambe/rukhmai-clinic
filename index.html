@@ -1,4 +1,54 @@
 <script>
+  // जुने जड लूप्स थांबवून अ‍ॅप हलके करणे व वरचे ३ टॅब्स एका स्क्रीनवर बसवणे
+  (function() {
+    const OrigObserver = window.MutationObserver;
+    window.MutationObserver = function(cb) {
+      let timer = null;
+      return new OrigObserver(function(mutations, obs) {
+        if (timer) return;
+        timer = setTimeout(function() {
+          timer = null;
+          cb(mutations, obs);
+        }, 600);
+      });
+    };
+
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        const btns = Array.from(document.querySelectorAll('button, a'));
+        btns.forEach(b => {
+          const t = (b.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+          if (t.includes('saved cases (') || t.includes('offline queue (')) {
+            b.style.setProperty('display', 'none', 'important');
+          }
+        });
+
+        const firstBtn = btns.find(b => /new case/i.test(b.textContent || ''));
+        if (firstBtn && firstBtn.parentElement) {
+          const bar = firstBtn.parentElement;
+          bar.style.setProperty('display', 'grid', 'important');
+          bar.style.setProperty('grid-template-columns', 'repeat(3, 1fr)', 'important');
+          bar.style.setProperty('gap', '4px', 'important');
+          bar.style.setProperty('width', '100%', 'important');
+          if (bar.parentElement) bar.parentElement.style.setProperty('display', 'block', 'important');
+
+          Array.from(bar.children).forEach(el => {
+            if (el.style.display === 'none') return;
+            const txt = el.textContent || '';
+            if (/new case/i.test(txt)) el.textContent = '🎙️ New Case';
+            if (/smart follow/i.test(txt)) el.textContent = '🔄 Follow-up';
+            el.style.setProperty('width', '100%', 'important');
+            el.style.setProperty('min-width', '0', 'important');
+            el.style.setProperty('padding', '8px 2px', 'important');
+            el.style.setProperty('font-size', '11.5px', 'important');
+            el.style.setProperty('text-align', 'center', 'important');
+          });
+        }
+      }, 500);
+    });
+  })();
+</script>
+<script>
   // तिन्ही टॅब्सची आतील पट्टी पूर्ण १००% रुंदीत पसरवून नावे स्पष्ट दाखवणे
   function expandThreeTabsFullWidth() {
     const firstTab = Array.from(document.querySelectorAll('button, a')).find(el =>
