@@ -1,4 +1,29 @@
 <script>
+  // इमोजीसह 'Saved Cases' आणि 'Offline Queue' हे दोन्ही वरचे टॅब्स कायमचे लपवणे
+  function forceHideDuplicateTabs() {
+    document.querySelectorAll('button, a, div[role="button"]').forEach(el => {
+      if (el.children.length <= 3) {
+        const txt = (el.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+        if (txt.includes('saved cases (') || txt.includes('offline queue (')) {
+          el.style.setProperty('display', 'none', 'important');
+        }
+      }
+    });
+  }
+
+  // पेज लोड होताना आणि त्यानंतरही ते पुन्हा दिसणार नाहीत याची काळजी घेणे
+  const tabCleanObserver = new MutationObserver(forceHideDuplicateTabs);
+  window.addEventListener('DOMContentLoaded', () => {
+    forceHideDuplicateTabs();
+    tabCleanObserver.observe(document.body, { childList: true, subtree: true });
+  });
+  window.addEventListener('load', () => {
+    forceHideDuplicateTabs();
+    setTimeout(forceHideDuplicateTabs, 500);
+    setTimeout(forceHideDuplicateTabs, 1500);
+  });
+</script>
+<script>
   // वरच्या पट्टीतील गोंधळ घालणारे 'Saved Cases' आणि 'Offline Queue' टॅब्स काढून टाकणे
   function cleanTopNavigationTabs() {
     document.querySelectorAll('button, a, div[role="button"]').forEach(el => {
