@@ -1,3 +1,15 @@
+<style>
+  /* ऑफलाइन असतानाही अ‍ॅपची संपूर्ण मूळ डिझाईन व रंगसंगती जशीच्या तशी ठेवण्यासाठी */
+  body { font-family: system-ui, -apple-system, sans-serif; background: #f0fdfa; color: #0f172a; margin: 0; padding: 0; }
+  header { background: linear-gradient(135deg, #065f46, #0f766e); color: #ffffff; padding: 14px 16px; }
+  header h1 { font-size: 20px; margin: 0; font-weight: 800; }
+  header p { font-size: 12px; margin: 4px 0 0; opacity: 0.92; }
+  nav, [role="tablist"] { display: flex; flex-wrap: wrap; gap: 6px; background: #ffffff; padding: 8px 12px; border-bottom: 1px solid #cbd5e1; }
+  nav button, [role="tablist"] button { background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 8px; padding: 6px 10px; font-size: 12px; font-weight: 600; color: #0f172a; }
+  main > div, section, .bg-white { background: #ffffff; border-radius: 16px; padding: 16px; margin: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); border: 1px solid #e2e8f0; }
+  input, select, textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; margin-top: 4px; margin-bottom: 10px; background: #ffffff; }
+  button { cursor: pointer; border-radius: 10px; }
+</style>
 <script>if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js'));}</script>
 <script>
   // अ‍ॅपला पूर्णपणे ऑफलाइन (Offline-First PWA) बनवणारा Service Worker कोड
