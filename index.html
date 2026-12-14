@@ -1,3 +1,41 @@
+<script>
+  // वरच्या 'Saved Cases (0)' आणि 'Offline Queue (0)' टॅबमधील आकडे खऱ्या केसेसशी सिंक करणे
+  function syncTopTabCounters() {
+    try {
+      // १. Saved Cases मोजणे
+      const savedRaw = localStorage.getItem('rukhmai_saved_patient_cases_v1');
+      const savedList = savedRaw ? JSON.parse(savedRaw) : [];
+      const savedCount = Array.isArray(savedList) ? savedList.length : 0;
+
+      // २. Offline Queue मोजणे (खालील 'Saved Offline Cases (X)' वरून किंवा IndexedDB मधून)
+      let offlineCount = 0;
+      const offlineHeader = Array.from(document.querySelectorAll('h2, h3, h4, div, span')).find(el =>
+        el.children.length <= 2 && /Saved Offline Cases\s*\(\s*\d+\s*\)/i.test(el.textContent)
+      );
+      if (offlineHeader) {
+        const m = offlineHeader.textContent.match(/\((\s*\d+\s*)\)/);
+        if (m) offlineCount = parseInt(m[1].trim(), 10) || 0;
+      }
+
+      // वरच्या पट्टीतील बटनांचे मजकूर अपडेट करणे
+      document.querySelectorAll('button, a, span').forEach(el => {
+        if (el.children.length <= 1 && el.textContent) {
+          if (/Saved Cases\s*\(\s*\d+\s*\)/i.test(el.textContent)) {
+            el.textContent = el.textContent.replace(/Saved Cases\s*\(\s*\d+\s*\)/i, `Saved Cases (${savedCount})`);
+          }
+          if (/Offline Queue\s*\(\s*\d+\s*\)/i.test(el.textContent)) {
+            el.textContent = el.textContent.replace(/Offline Queue\s*\(\s*\d+\s*\)/i, `Offline Queue (${offlineCount})`);
+          }
+        }
+      });
+    } catch (e) {}
+  }
+
+  window.addEventListener('load', () => {
+    syncTopTabCounters();
+    setInterval(syncTopTabCounters, 1500);
+  });
+</script>
 <style>
   /* ऑफलाइन असतानाही अ‍ॅपची संपूर्ण मूळ डिझाईन व रंगसंगती जशीच्या तशी ठेवण्यासाठी */
   body { font-family: system-ui, -apple-system, sans-serif; background: #f0fdfa; color: #0f172a; margin: 0; padding: 0; }
