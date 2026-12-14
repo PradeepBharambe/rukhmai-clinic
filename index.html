@@ -1,4 +1,265 @@
 <script>
+  // केसेस आपोआप सेव्ह करणे, Smart Follow-up यादी दाखवणे आणि JSON Backup/Restore चालू करणे
+  const RUKHMAI_CASES_STORAGE_KEY = 'rukhmai_saved_patient_cases_v1';
+
+  function getSavedRukhmaiCases() {
+    try {
+      const raw = localStorage.getItem(RUKHMAI_CASES_STORAGE_KEY);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function setSavedRukhmaiCases(cases) {
+    try {
+      localStorage.setItem(RUKHMAI_CASES_STORAGE_KEY, JSON.stringify(cases));
+      // मूळ अ‍ॅपच्या संभाव्य स्टोरेज कीजमध्येही सिंक ठेवणे
+      localStorage.setItem('rukhmai_cases', JSON.stringify(cases));
+      localStorage.setItem('saved_cases', JSON.stringify(cases));
+    } catch (e) {
+      alert('Storage full! Please download a JSON backup and delete very old cases.');
+    }
+  }
+
+  // १. AI विश्लेषण पूर्ण होताच केस आपोआप सेव्ह करणारा Observer
+  let lastSavedAnalysisHash = '';
+  const autoSaveCaseObserver = new MutationObserver(function() {
+    const resultBox = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
+    if (!resultBox) return;
+
+    const fullText = (resultBox.innerText || '').trim();
+    if (!fullText || fullText.length < 180 || fullText.includes('Analyzing') || fullText.includes('Uploading') || fullText.includes('Preparing')) {
+      return;
+    }
+
+    const hash = fullText.slice(0, 120) + '_' + fullText.length;
+    if (hash === lastSavedAnalysisHash) return;
+    lastSavedAnalysisHash = hash;
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'))
+      .filter(i => i.id !== 'wa-remedy-name' && i.type !== 'file' && !(i.placeholder || '').toLowerCase().includes('search'));
+    const patientName = (inputs[0] && inputs[0].value.trim()) || 'Unnamed Patient';
+    const ageGender = (inputs[1] && inputs[1].value.trim()) || '';
+    const mobile = (inputs[2] && inputs[2].value.trim()) || '';
+    const notesEl = document.querySelector('textarea');
+    const clinicalNotes = (notesEl && notesEl.value.trim()) || '';
+
+    // रिपोर्टमधून संभाव्य औषधाचे नाव काढणे (सर्चसाठी उपयुक्त)
+    const remMatch = fullText.match(/(?:1\.|Top|Primary|Remedy|Simillimum)[^:\n]*:\s*\**([A-Z][a-z]+(?:\s+[a-z]+)?)/);
+    const detectedRemedy = remMatch ? remMatch[1].trim() : '';
+
+    const newRecord = {
+      id: Date.now(),
+      patientName: patientName,
+      ageGender: ageGender,
+      mobile: mobile,
+      clinicalNotes: clinicalNotes,
+      remedy: detectedRemedy,
+      analysis: fullText,
+      date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+      time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
+    };
+
+    const existing = getSavedRukhmaiCases();
+    existing.unshift(newRecord);
+    setSavedRukhmaiCases(existing);
+
+    // रिपोर्टवर 'Auto-Saved' बॅज दाखवणे
+    if (!document.getElementById('rukhmai-autosaved-badge')) {
+      const badge = document.createElement('div');
+      badge.id = 'rukhmai-autosaved-badge';
+      badge.style.cssText = 'display:inline-block; background:#ecfdf5; color:#065f46; border:1px solid #a7f3d0; font-size:11px; font-weight:700; padding:3px 10px; border-radius:9999px; margin-bottom:10px;';
+      badge.textContent = '✅ Automatically Saved to Follow-up Records';
+      resultBox.insertBefore(badge, resultBox.firstChild);
+    }
+
+    renderSavedPatientCasesList();
+  });
+
+  // २. 'Saved Patient Cases' (Smart Follow-up) टॅबमध्ये सर्व सेव्ह केसेसची यादी दाखवणे
+  function renderSavedPatientCasesList(filterQuery = '') {
+    const searchInput = Array.from(document.querySelectorAll('input')).find(i =>
+      (i.placeholder || '').toLowerCase().includes('search saved patient')
+    );
+    if (!searchInput) return;
+
+    const containerCard = searchInput.closest('div.bg-white, section, div');
+    if (!containerCard) return;
+
+    let listWrap = document.getElementById('rukhmai-saved-cases-list-wrap');
+    if (!listWrap) {
+      listWrap = document.createElement('div');
+      listWrap.id = 'rukhmai-saved-cases-list-wrap';
+      listWrap.style.cssText = 'margin-top:16px; display:flex; flex-direction:column; gap:10px;';
+      containerCard.appendChild(listWrap);
+    }
+
+    const q = (filterQuery || searchInput.value || '').trim().toLowerCase();
+    const allCases = getSavedRukhmaiCases();
+    const filtered = q
+      ? allCases.filter(c =>
+          (c.patientName || '').toLowerCase().includes(q) ||
+          (c.remedy || '').toLowerCase().includes(q) ||
+          (c.analysis || '').toLowerCase().includes(q) ||
+          (c.mobile || '').includes(q)
+        )
+      : allCases;
+
+    if (!filtered.length) {
+      listWrap.innerHTML = `<div style="text-align:center; padding:20px 10px; color:#64748b; font-size:13px; background:#f8fafc; border-radius:12px; border:1px dashed #cbd5e1;">
+        ${allCases.length ? 'No matching patient found.' : 'No saved cases yet. Analyzed cases will appear here automatically.'}
+      </div>`;
+      return;
+    }
+
+    listWrap.innerHTML = `
+      <div style="font-size:11px; font-weight:700; color:#0f766e; display:flex; justify-content:space-between; padding:0 2px;">
+        <span>📋 Total Saved Cases: ${filtered.length}</span>
+        <span>Tap to View / Follow-up</span>
+      </div>
+      ${filtered.map(c => `
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:14px; padding:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+            <div>
+              <div style="font-weight:700; color:#0f172a; font-size:14px;">
+                ${c.patientName} ${c.ageGender ? `<span style="font-weight:500; color:#475569; font-size:12px;">(${c.ageGender})</span>` : ''}
+              </div>
+              <div style="font-size:11px; color:#64748b; margin-top:2px;">
+                📅 ${c.date} • ${c.time} ${c.mobile ? `• 📞 ${c.mobile}` : ''}
+              </div>
+              ${c.remedy ? `<span style="display:inline-block; margin-top:5px; background:#ccfbf1; color:#115e59; font-size:11px; font-weight:700; padding:2px 8px; border-radius:6px;">💊 ${c.remedy}</span>` : ''}
+            </div>
+            <button type="button" onclick="deleteSavedRukhmaiCase(${c.id})" style="color:#ef4444; background:#fee2e2; border-radius:8px; padding:4px 8px; font-size:11px; font-weight:700;">✕</button>
+          </div>
+          <div style="display:flex; gap:8px; margin-top:10px;">
+            <button type="button" onclick="toggleSavedCaseReport(${c.id})" style="flex:1; background:#0f766e; color:#fff; font-size:12px; font-weight:600; padding:7px 10px; border-radius:10px;">
+              📄 View Analysis
+            </button>
+            <button type="button" onclick="loadCaseForFollowUp(${c.id})" style="flex:1; background:#fff; color:#0f766e; border:1px solid #0f766e; font-size:12px; font-weight:600; padding:7px 10px; border-radius:10px;">
+              🔄 New Follow-up
+            </button>
+          </div>
+          <div id="saved-report-body-${c.id}" style="display:none; margin-top:10px; padding-top:10px; border-top:1px solid #cbd5e1; font-size:12.5px; color:#1e293b; line-height:1.55; white-space:pre-wrap; max-height:320px; overflow-y:auto;">${(c.analysis || '').replace(/</g, '&lt;')}</div>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  function toggleSavedCaseReport(id) {
+    const el = document.getElementById('saved-report-body-' + id);
+    if (el) el.style.display = el.style.display === 'none' ? 'block' : 'none';
+  }
+
+  function deleteSavedRukhmaiCase(id) {
+    if (!confirm('Delete this saved patient case?')) return;
+    const updated = getSavedRukhmaiCases().filter(c => c.id !== id);
+    setSavedRukhmaiCases(updated);
+    renderSavedPatientCasesList();
+  }
+
+  function loadCaseForFollowUp(id) {
+    const record = getSavedRukhmaiCases().find(c => c.id === id);
+    if (!record) return;
+
+    // पहिल्या 'New Case Analysis' टॅबवर जाणे
+    const newCaseTab = Array.from(document.querySelectorAll('button, a')).find(el =>
+      (el.textContent || '').toLowerCase().includes('new case analysis')
+    );
+    if (newCaseTab) newCaseTab.click();
+
+    setTimeout(() => {
+      const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'))
+        .filter(i => i.id !== 'wa-remedy-name' && i.type !== 'file' && !(i.placeholder || '').toLowerCase().includes('search'));
+      if (inputs[0]) inputs[0].value = record.patientName || '';
+      if (inputs[1]) inputs[1].value = record.ageGender || '';
+      if (inputs[2]) inputs[2].value = record.mobile || '';
+
+      const ta = document.querySelector('textarea');
+      if (ta) {
+        ta.value = `FOLLOW-UP (Previous Visit: ${record.date}${record.remedy ? ' | Rx: ' + record.remedy : ''})\nPrevious Notes: ${record.clinicalNotes || '-'}\nCurrent Follow-up Notes: `;
+        ta.focus();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 150);
+  }
+
+  // ३. Search बॉक्स आणि JSON Backup / Restore बटणे जोडणे
+  document.addEventListener('input', function(e) {
+    if (e.target && (e.target.placeholder || '').toLowerCase().includes('search saved patient')) {
+      renderSavedPatientCasesList(e.target.value);
+    }
+  }, true);
+
+  window.addEventListener('click', function(e) {
+    const btn = e.target.closest('button, a, div[role="button"]');
+    if (!btn) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+    if (txt.includes('smart follow')) {
+      setTimeout(renderSavedPatientCasesList, 100);
+    }
+
+    if (txt.includes('download json backup')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const cases = getSavedRukhmaiCases();
+      if (!cases.length) {
+        alert('No saved cases available to backup yet.');
+        return;
+      }
+      const blob = new Blob([JSON.stringify(cases, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `Rukhmai_Clinic_Cases_Backup_${today}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    if (txt.includes('restore json')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      const picker = document.createElement('input');
+      picker.type = 'file';
+      picker.accept = '.json,application/json';
+      picker.onchange = function(ev) {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = function() {
+          try {
+            const imported = JSON.parse(reader.result);
+            if (!Array.isArray(imported)) throw new Error('Invalid JSON backup file.');
+            const current = getSavedRukhmaiCases();
+            const existingIds = new Set(current.map(c => c.id));
+            const merged = [...current];
+            imported.forEach(item => {
+              if (!existingIds.has(item.id)) merged.push(item);
+            });
+            setSavedRukhmaiCases(merged);
+            renderSavedPatientCasesList();
+            alert(`✅ Restored successfully! Total saved cases: ${merged.length}`);
+          } catch (err) {
+            alert('Error restoring JSON: ' + err.message);
+          }
+        };
+        reader.readAsText(file);
+      };
+      picker.click();
+    }
+  }, true);
+
+  window.addEventListener('load', function() {
+    autoSaveCaseObserver.observe(document.body, { childList: true, subtree: true });
+    renderSavedPatientCasesList();
+  });
+</script>
+<script>
   // जुन्या कोडला आपोआप बायपास करून मोठ्या फाईल्स (100+ MB) व मल्टी-ऑडिओ चालू करणारा मास्टर कोड
   window.rukhmaiLargeAudioQueue = [];
 
