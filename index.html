@@ -1,4 +1,24 @@
 <script>
+  // वरच्या पट्टीतील गोंधळ घालणारे 'Saved Cases' आणि 'Offline Queue' टॅब्स काढून टाकणे
+  function cleanTopNavigationTabs() {
+    document.querySelectorAll('button, a, div[role="button"]').forEach(el => {
+      if (el.children.length <= 2) {
+        const txt = (el.textContent || '').trim().toLowerCase();
+        if (txt.startsWith('saved cases') || txt.startsWith('offline queue')) {
+          el.style.display = 'none';
+        }
+      }
+    });
+  }
+
+  window.addEventListener('DOMContentLoaded', cleanTopNavigationTabs);
+  window.addEventListener('load', () => {
+    cleanTopNavigationTabs();
+    setTimeout(cleanTopNavigationTabs, 400);
+    setTimeout(cleanTopNavigationTabs, 1200);
+  });
+</script>
+<script>
   // वरच्या 'Saved Cases (0)' आणि 'Offline Queue (0)' टॅबमधील आकडे खऱ्या केसेसशी सिंक करणे
   function syncTopTabCounters() {
     try {
