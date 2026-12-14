@@ -1,6 +1,192 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+  window.rukhmaiAudioQueue = [];
+
+  // १. पेज लोड होताच ऑडिओ फाईल इनपुटला 'multiple' चालू करणे
+  function enableMultiAudioInput() {
+    document.querySelectorAll('input[type="file"]').forEach(inp => {
+      const acc = (inp.accept || '').toLowerCase();
+      if (acc.includes('audio') || acc.includes('mp3') || !acc.includes('pdf')) {
+        inp.setAttribute('multiple', 'multiple');
+      }
+    });
+  }
+
+  // निवडलेल्या सर्व ऑडिओ क्लिप्सची यादी स्क्रीनवर दाखवणे
+  function renderSelectedAudioClips() {
+    const fileInp = Array.from(document.querySelectorAll('input[type="file"]'))
+      .find(inp => !(inp.accept || '').toLowerCase().includes('pdf'));
+    if (!fileInp) return;
+
+    let listBox = document.getElementById('rukhmai-multi-audio-list');
+    if (!window.rukhmaiAudioQueue.length) {
+      if (listBox) listBox.remove();
+      return;
+    }
+
+    if (!listBox) {
+      listBox = document.createElement('div');
+      listBox.id = 'rukhmai-multi-audio-list';
+      listBox.style.cssText = 'margin-top:10px; display:flex; flex-direction:column; gap:6px; text-align:left;';
+      fileInp.parentElement.appendChild(listBox);
+    }
+
+    listBox.innerHTML = `
+      <div style="font-size:11px; font-weight:700; color:#115e59;">
+        🎧 Attached Audio Clips (${window.rukhmaiAudioQueue.length}):
+      </div>
+      ${window.rukhmaiAudioQueue.map((item, idx) => `
+        <div style="display:flex; align-items:center; justify-content:space-between; background:#f0fdfa; border:1px solid #99f6e4; border-radius:10px; padding:6px 10px; font-size:12px; color:#0f172a;">
+          <span style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:82%;">
+            <strong>Clip ${idx + 1}:</strong> ${item.name}
+          </span>
+          <button type="button" onclick="removeRukhmaiAudioClip(${idx})" style="color:#dc2626; font-weight:700; padding:0 4px;">✕</button>
+        </div>
+      `).join('')}
+    `;
+  }
+
+  function removeRukhmaiAudioClip(index) {
+    window.rukhmaiAudioQueue.splice(index, 1);
+    renderSelectedAudioClips();
+  }
+
+  // २. एकाच वेळी किंवा क्रमाने निवडलेल्या सर्व ऑडिओ फाईल्स रांगेत (Queue) जोडणे
+  document.addEventListener('change', function(e) {
+    const inp = e.target;
+    if (!inp || inp.type !== 'file' || !inp.files || !inp.files.length) return;
+    if ((inp.accept || '').toLowerCase().includes('pdf')) return;
+
+    Array.from(inp.files).forEach(f => {
+      if (/\.(mp3|wav|m4a|ogg|aac|webm)$/i.test(f.name) || (f.type && f.type.startsWith('audio/'))) {
+        window.rukhmaiAudioQueue.push({ blob: f, name: f.name });
+      }
+    });
+    renderSelectedAudioClips();
+  }, true);
+
+  // ३. 'Analyze Case with AI' दाबताच सर्व ऑडिओ क्लिप्स एकत्र Gemini ला पाठवणे
+  window.addEventListener('click', function(e) {
+    const btn = e.target.closest('button, a, div[role="button"]');
+    if (!btn) return;
+    const txt = (btn.textContent || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+    if (txt.includes('new case')) {
+      window.rukhmaiAudioQueue = [];
+      renderSelectedAudioClips();
+    }
+
+    if (txt.includes('analyze case with ai')) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      runMultiAudioRukhmaiAnalysis();
+    }
+  }, true);
+
+  async function runMultiAudioRukhmaiAnalysis() {
+    const apiKey = localStorage.getItem('gemini_api_key') || localStorage.getItem('rukhmai_api_key') || localStorage.getItem('GEMINI_API_KEY') || localStorage.getItem('apiKey');
+    if (!apiKey) { alert('Please set your Google Gemini API Key first.'); return; }
+
+    const inputs = Array.from(document.querySelectorAll('input[type="text"], input[type="tel"], input:not([type])'))
+      .filter(i => i.id !== 'wa-remedy-name' && i.type !== 'file');
+    const patientName = (inputs[0] && inputs[0].value.trim()) || 'Patient';
+    const ageGender = (inputs[1] && inputs[1].value.trim()) || 'Not specified';
+    const notesEl = document.querySelector('textarea');
+    const clinicalNotes = (notesEl && notesEl.value.trim()) || '';
+
+    // जर रेकॉर्ड केलेला ऑडिओ असेल तर तोही यादीत घेणे
+    const clipsToAnalyze = [...window.rukhmaiAudioQueue];
+    if (window.rukhmaiRecordedBlob) {
+      clipsToAnalyze.push({ blob: window.rukhmaiRecordedBlob, name: 'Live_Recording.webm' });
+    }
+
+    if (!clipsToAnalyze.length && !clinicalNotes) {
+      alert('Please select one or more audio clips OR enter clinical notes first.');
+      return;
+    }
+
+    let box = document.getElementById('rukhmai-direct-result') || document.getElementById('rukhmai-ai-result-card');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'rukhmai-direct-result';
+      box.className = 'max-w-4xl mx-auto my-6 p-5 bg-white rounded-2xl shadow-lg border border-teal-200';
+      (document.querySelector('main') || document.body).appendChild(box);
+    }
+    box.innerHTML = `<div class="text-teal-800 font-bold py-6 text-center">⏳ Analyzing ${clipsToAnalyze.length} audio clip(s) & searching library books... Please wait...</div>`;
+    box.scrollIntoView({ behavior: 'smooth' });
+
+    try {
+      let libText = '';
+      try {
+        const db = await new Promise((res, rej) => {
+          const r = indexedDB.open('RukhmaiEnglishLibraryDB', 1);
+          r.onsuccess = ev => res(ev.target.result);
+          r.onerror = rej;
+        });
+        const books = await new Promise(res => {
+          const r = db.transaction('books', 'readonly').objectStore('books').getAll();
+          r.onsuccess = () => res(r.result || []);
+          r.onerror = () => res([]);
+        });
+        libText = books.slice(0, 20).map(b => `[${b.title}]: ${(b.content || '').slice(0, 700)}`).join('\n---\n').slice(0, 14000);
+      } catch (e) {}
+
+      const prompt = `You are a senior Homoeopathic Consultant assisting Dr. Pradeep D. Bharambe (B.H.M.S.) at Rukhmai Homoeopathic Clinic.
+You are provided with ${clipsToAnalyze.length} sequential audio clip(s) of the same patient's consultation (which may include the patient and/or family members speaking in Marathi, Hindi, or English) along with clinical notes.
+Synthesize all audio clips together into ONE unified, comprehensive case analysis strictly in clear, professional ENGLISH (translate Marathi/Hindi expressions accurately into English).
+
+Include:
+1. Unified Patient Summary & Chief Complaints (synthesizing details across all clips)
+2. Sehgal's Mind Method & Present Predominating State (ROH) with verbatim Synthesis/Radar rubrics
+3. Dr. Rajan Sankaran's 8-Box & Sensation / Kingdom & Miasm Analysis
+4. Psychodynamic & Metaphorical Interpretation
+5. Top 4 Differential Homoeopathic Remedies with matching symptoms, reference book support, and posology (e.g., 200C in split water doses—3 doses at 15-minute intervals; do NOT suggest biochemic remedies).
+
+Patient: ${patientName} (${ageGender})
+Notes: ${clinicalNotes || 'See attached audio clips'}
+Library Excerpts:\n${libText}`;
+
+      const parts = [{ text: prompt }];
+
+      for (let i = 0; i < clipsToAnalyze.length; i++) {
+        const clip = clipsToAnalyze[i];
+        const b64 = await new Promise((res, rej) => {
+          const fr = new FileReader();
+          fr.onloadend = () => res(fr.result.split(',')[1]);
+          fr.onerror = rej;
+          fr.readAsDataURL(clip.blob);
+        });
+        const ext = (clip.name || '').split('.').pop().toLowerCase();
+        const mime = ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'webm' ? 'audio/webm' : 'audio/mp3';
+        parts.push({ text: `--- Audio Clip ${i + 1} (${clip.name}) ---` });
+        parts.push({ inlineData: { mimeType: mime, data: b64 } });
+      }
+
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts }] })
+      });
+      const data = await resp.json();
+      if (!resp.ok || data.error) throw new Error((data.error && data.error.message) || 'API Error');
+
+      const out = (data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response')
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/\n/g, '<br>');
+
+      box.innerHTML = `<h3 class="text-lg font-bold text-teal-900 border-b pb-2 mb-3">📋 Unified Case Analysis (${clipsToAnalyze.length} Clips): ${patientName}</h3><div class="text-sm text-slate-800 leading-relaxed">${out}</div>`;
+    } catch (err) {
+      box.innerHTML = `<div class="p-4 bg-red-50 text-red-800 rounded-xl text-sm"><strong>Error:</strong> ${err.message}</div>`;
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', enableMultiAudioInput);
+  window.addEventListener('load', () => { enableMultiAudioInput(); setTimeout(enableMultiAudioInput, 600); });
+</script>
+
   <style>
   /* १. हेडरमधील क्लिनिक लोगो अधिक उठावदार करणे */
   header img, header svg, header .rounded-xl, header .rounded-lg {
