@@ -1,4 +1,20 @@
 <style>
+  /* अ‍ॅप उघडताना अर्ध्या सेकंदाचा कच्चा लेआउट झटका (FOUC) पूर्णपणे रोखण्यासाठी */
+  body { opacity: 0; transition: opacity 0.15s ease-in; }
+  body.rukhmai-ready { opacity: 1 !important; }
+</style>
+
+<script>
+  (function smoothRukhmaiLaunch() {
+    function revealCleanUI() {
+      document.body && document.body.classList.add('rukhmai-ready');
+    }
+    window.addEventListener('DOMContentLoaded', () => setTimeout(revealCleanUI, 250));
+    window.addEventListener('load', revealCleanUI);
+    setTimeout(revealCleanUI, 600);
+  })();
+</script>
+<style>
   /* स्क्रीनचे आडवे किंवा अनावश्यक हलणे कायमचे थांबवण्यासाठी */
   html, body {
     overflow-x: hidden !important;
