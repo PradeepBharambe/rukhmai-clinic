@@ -1,4 +1,42 @@
 <style>
+  /* स्क्रीनचे आडवे किंवा अनावश्यक हलणे कायमचे थांबवण्यासाठी */
+  html, body {
+    overflow-x: hidden !important;
+    overflow-anchor: none !important;
+    max-width: 100vw !important;
+    scroll-behavior: auto !important;
+  }
+</style>
+
+<script>
+  // जुने सतत चालणारे Observers आणि Timers थांबवून स्क्रीन स्थिर करणे
+  (function stabilizeRukhmaiScreen() {
+    // १. पेज लोड झाल्यानंतर १.५ सेकंदांनी सर्व जुने MutationObservers बंद करणे
+    const activeObservers = [];
+    const BaseObserver = window.MutationObserver;
+    window.MutationObserver = function(cb) {
+      const obs = new BaseObserver(cb);
+      activeObservers.push(obs);
+      return obs;
+    };
+
+    // २. अनावश्यक सतत चालणारे setInterval थांबवणे
+    const baseSetInterval = window.setInterval;
+    window.setInterval = function(fn, delay) {
+      if (delay && delay <= 2000) return 0;
+      return baseSetInterval.apply(this, arguments);
+    };
+
+    window.addEventListener('load', function() {
+      setTimeout(function() {
+        activeObservers.forEach(obs => {
+          try { obs.disconnect(); } catch (e) {}
+        });
+      }, 1500);
+    });
+  })();
+</script>
+<style>
 * {
   box-sizing: border-box;
 }
