@@ -166,4 +166,911 @@
         <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-200">
           <span class="text-xs font-bold text-slate-700">Analysis Mode:</span>
           <div class="grid grid-cols-2 gap-1.5 flex-1 max-w-xs">
-            <button type="button" id="mode-chronic" onclick="setCaseMode('chronic')" class="mode-btn-active text-[11px] font-bold py
+            <button type="button" id="mode-chronic" onclick="setCaseMode('chronic')" class="mode-btn-active text-[11px] font-bold py-1.5 px-2 rounded-lg transition">🧠 Chronic (Full)</button>
+            <button type="button" id="mode-acute" onclick="setCaseMode('acute')" class="mode-btn-inactive text-[11px] font-bold py-1.5 px-2 rounded-lg transition">⚡ Acute (Fast)</button>
+          </div>
+        </div>
+
+        <!-- Follow-up Reminder Selector -->
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <label class="font-semibold text-slate-600">📅 Next Follow-up Reminder:</label>
+          <select id="next-followup-days" class="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs font-semibold text-slate-700">
+            <option value="7">After 7 Days</option>
+            <option value="15" selected>After 15 Days</option>
+            <option value="30">After 30 Days</option>
+          </select>
+        </div>
+
+        <!-- Side-by-Side Primary Action Buttons -->
+        <div class="grid grid-cols-2 gap-2.5 pt-1">
+          <button type="button" id="btn-analyze" onclick="executeMasterAnalysis()" class="bg-gradient-to-r from-teal-700 to-emerald-700 hover:from-teal-800 hover:to-emerald-800 text-white font-bold py-3 px-3 rounded-xl shadow-md text-xs sm:text-sm flex items-center justify-center gap-1.5">
+            ✨ Analyze Case with AI
+          </button>
+          <button type="button" onclick="saveCurrentCaseOffline()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 font-bold py-3 px-3 rounded-xl text-xs sm:text-sm border border-amber-300 flex items-center justify-center gap-1.5">
+            📦 Save Offline
+          </button>
+        </div>
+      </div>
+
+      <!-- Saved Offline Cases Panel (with Audio Playback) -->
+      <div id="offline-cases-panel" class="hidden bg-amber-50/80 rounded-2xl border border-amber-200 p-4 shadow-sm"></div>
+
+      <!-- AI Case Analysis Result Card -->
+      <div id="rukhmai-ai-result-card" class="hidden bg-white rounded-2xl shadow-lg border border-teal-200 p-4 sm:p-5 space-y-4"></div>
+
+    </section>
+
+    <!-- TAB 2: MY LIBRARY + GLOBAL SEARCH -->
+    <section id="view-library" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-4 space-y-4">
+        <div>
+          <h2 class="text-base font-bold text-teal-900">📚 Digital Homoeopathic Library</h2>
+          <p class="text-xs text-slate-500">Search across all uploaded books at once, or tap any book title to read.</p>
+        </div>
+
+        <!-- Feature 6: Global Library Search -->
+        <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200 space-y-2">
+          <label class="block text-xs font-bold text-amber-900">🔍 Global Search Inside All Books</label>
+          <div class="flex gap-2">
+            <input type="text" id="global-book-query" placeholder="e.g. fear of baldness, spotting, suppressed anger..." class="flex-1 px-3 py-2 text-xs bg-white border border-amber-300 rounded-xl" onkeyup="if(event.key==='Enter') runGlobalLibrarySearch()">
+            <button type="button" onclick="runGlobalLibrarySearch()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold px-3.5 py-2 rounded-xl shrink-0">Search All</button>
+          </div>
+          <div id="global-search-results" class="hidden space-y-2 max-h-64 overflow-y-auto pt-1"></div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-teal-50/60 p-3.5 rounded-xl border border-teal-200">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Book Category / Method</label>
+            <select id="book-category" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white">
+              <option value="Mind Method (Sehgal / ROH)">Mind Method (Sehgal / ROH)</option>
+              <option value="Sensation / 8-Box (Sankaran)">Sensation / 8-Box (Sankaran)</option>
+              <option value="Classical Materia Medica">Classical Materia Medica</option>
+              <option value="Repertory / Therapeutics">Repertory / Therapeutics</option>
+            </select>
+          </div>
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Add PDF Books (Text-based PDFs)</label>
+            <input type="file" id="pdf-upload-input" accept="application/pdf" multiple onchange="processUploadedPDFs(this.files)" class="w-full text-xs text-slate-700 bg-white p-1.5 rounded-lg border border-slate-300">
+          </div>
+        </div>
+
+        <div class="flex flex-wrap gap-2">
+          <select id="library-filter" onchange="renderEnglishLibraryBooks()" class="px-3 py-2 text-xs border border-slate-300 rounded-xl bg-white">
+            <option value="ALL">All Categories</option>
+            <option value="Mind Method (Sehgal / ROH)">Mind Method (Sehgal / ROH)</option>
+            <option value="Sensation / 8-Box (Sankaran)">Sensation / 8-Box (Sankaran)</option>
+            <option value="Classical Materia Medica">Classical Materia Medica</option>
+            <option value="Repertory / Therapeutics">Repertory / Therapeutics</option>
+          </select>
+          <input type="text" id="library-search" onkeyup="renderEnglishLibraryBooks()" placeholder="Filter book title..." class="flex-1 px-3 py-2 text-xs border border-slate-300 rounded-xl">
+        </div>
+
+        <div id="custom-books-container" class="space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: SMART FOLLOW-UP, TIMELINE & REMINDERS -->
+    <section id="view-followup" class="hidden space-y-4">
+      <div class="bg-white rounded-2xl shadow-sm border border-teal-100 p-4 space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-bold text-teal-900">🔄 Saved Cases, Timeline & Reminders</h2>
+            <p class="text-xs text-slate-500">View grouped visit history and send WhatsApp follow-up reminders.</p>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" onclick="exportBackupJSON()" class="bg-teal-700 text-white text-xs font-bold px-3 py-2 rounded-lg">⬇️ Backup JSON</button>
+            <label class="bg-slate-200 hover:bg-slate-300 text-slate-800 text-xs font-bold px-3 py-2 rounded-lg cursor-pointer">
+              ⬆️ Restore JSON
+              <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+            </label>
+          </div>
+        </div>
+        <input type="text" id="saved-search" onkeyup="renderSavedPatientCasesList(this.value)" placeholder="Search saved patient by name, mobile, or remedy..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-xl">
+        <div id="rukhmai-saved-cases-list-wrap" class="space-y-3"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- API Key Modal -->
+  <div id="custom-api-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-5 border border-teal-200 space-y-3">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-teal-900">🔑 Google Gemini API Key</h3>
+        <button type="button" onclick="closeCustomApiModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <p class="text-xs text-slate-600">Stored locally on your device only. Active Model: <b>gemini-3.5-flash-lite</b></p>
+      <input type="password" id="custom-api-input" placeholder="Paste AIzaSy... API Key" class="w-full px-3 py-2 border border-slate-300 rounded-xl text-sm focus:outline-none focus:border-teal-600">
+      <div class="flex justify-end gap-2">
+        <button type="button" onclick="closeCustomApiModal()" class="px-4 py-2 text-xs text-slate-600 bg-slate-100 rounded-xl font-semibold">Cancel</button>
+        <button type="button" onclick="saveCustomApiKey()" class="px-4 py-2 text-xs text-white bg-teal-700 rounded-xl font-bold">Save Key</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Book Reader Modal -->
+  <div id="book-reader-modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-3">
+    <div class="bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-teal-200">
+      <div class="bg-teal-800 text-white px-4 py-3 flex items-center justify-between gap-2">
+        <div class="truncate">
+          <h3 id="reader-book-title" class="font-bold text-sm md:text-base truncate">Book Reader</h3>
+          <p id="reader-page-info" class="text-xs text-teal-200">Part 1 / 1</p>
+        </div>
+        <button type="button" onclick="document.getElementById('book-reader-modal').classList.add('hidden')" class="bg-white/15 hover:bg-white/25 text-white px-3 py-1 rounded-lg text-sm font-bold">✕ Close</button>
+      </div>
+      <div class="bg-teal-50 px-3 py-2 border-b border-teal-100 flex items-center gap-2">
+        <input type="text" id="reader-search-input" placeholder="Search remedy or rubric inside this book..." class="flex-1 text-xs md:text-sm px-3 py-1.5 rounded-lg border border-teal-200 focus:outline-none focus:border-teal-600" onkeyup="if(event.key==='Enter') searchInReader()">
+        <button type="button" onclick="searchInReader()" class="bg-teal-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Search</button>
+      </div>
+      <div id="reader-content-area" class="p-4 overflow-y-auto flex-1 text-slate-800 text-sm md:text-base leading-relaxed whitespace-pre-wrap font-serif bg-[#fdfcf8]"></div>
+      <div class="bg-slate-100 px-4 py-2.5 border-t border-slate-200 flex items-center justify-between gap-2">
+        <button type="button" id="reader-prev-btn" onclick="changeReaderPage(-1)" class="bg-white border border-slate-300 text-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40">◀ Prev</button>
+        <div class="flex items-center gap-1 text-xs text-slate-600">
+          <span>Part:</span>
+          <input type="number" id="reader-jump-input" min="1" class="w-14 px-2 py-1 border border-slate-300 rounded text-center" onchange="jumpToReaderPage(this.value)">
+        </div>
+        <button type="button" id="reader-next-btn" onclick="changeReaderPage(1)" class="bg-teal-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold disabled:opacity-40">Next ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+    }
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    window.rukhmaiAudioQueue = [];
+    window.rukhmaiRecordedBlob = null;
+    let currentCaseMode = 'chronic';
+    let mediaRecorder = null;
+    let audioChunks = [];
+    let recInterval = null;
+    let recSeconds = 0;
+    let readerPages = [];
+    let currentReaderPage = 0;
+    const RUKHMAI_CASES_KEY = 'rukhmai_saved_patient_cases_v1';
+
+    window.addEventListener('DOMContentLoaded', () => {
+      checkApiKeyBanner();
+      updateNetworkStatus();
+      window.addEventListener('online', updateNetworkStatus);
+      window.addEventListener('offline', updateNetworkStatus);
+      renderEnglishLibraryBooks();
+      renderOfflineCasesList();
+      renderSavedPatientCasesList();
+    });
+
+    function setCaseMode(mode) {
+      currentCaseMode = mode;
+      document.getElementById('mode-chronic').className = (mode === 'chronic' ? 'mode-btn-active' : 'mode-btn-inactive') + ' text-[11px] font-bold py-1.5 px-2 rounded-lg transition';
+      document.getElementById('mode-acute').className = (mode === 'acute' ? 'mode-btn-active' : 'mode-btn-inactive') + ' text-[11px] font-bold py-1.5 px-2 rounded-lg transition';
+    }
+
+    function updateNetworkStatus() {
+      const el = document.getElementById('net-status');
+      if (!el) return;
+      el.textContent = navigator.onLine ? '● Online' : '● Offline';
+      el.className = navigator.onLine
+        ? 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-semibold'
+        : 'text-[11px] px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-semibold';
+    }
+
+    function switchTab(tab) {
+      ['new', 'library', 'followup'].forEach(t => {
+        document.getElementById('view-' + t).classList.toggle('hidden', t !== tab);
+        document.getElementById('tab-' + t).classList.toggle('tab-active', t === tab);
+      });
+      if (tab === 'library') renderEnglishLibraryBooks();
+      if (tab === 'followup') renderSavedPatientCasesList();
+    }
+
+    function getStoredApiKey() {
+      return localStorage.getItem('gemini_api_key') || localStorage.getItem('rukhmai_api_key') || localStorage.getItem('rukhmai_gemini_api_key') || localStorage.getItem('GEMINI_API_KEY') || localStorage.getItem('apiKey') || '';
+    }
+    function checkApiKeyBanner() {
+      const b = document.getElementById('api-banner');
+      if (b) b.classList.toggle('hidden', !!getStoredApiKey());
+    }
+    function openCustomApiModal() {
+      document.getElementById('custom-api-input').value = getStoredApiKey();
+      document.getElementById('custom-api-modal').classList.remove('hidden');
+    }
+    function closeCustomApiModal() {
+      document.getElementById('custom-api-modal').classList.add('hidden');
+    }
+    function saveCustomApiKey() {
+      const key = document.getElementById('custom-api-input').value.trim();
+      if (!key) { alert('Please enter a valid Gemini API Key.'); return; }
+      localStorage.setItem('gemini_api_key', key);
+      localStorage.setItem('rukhmai_api_key', key);
+      localStorage.setItem('rukhmai_gemini_api_key', key);
+      checkApiKeyBanner();
+      closeCustomApiModal();
+      alert('✅ API Key saved successfully!');
+    }
+
+    function insertClinicalTag(tagText) {
+      const ta = document.getElementById('clinical-notes');
+      const cur = ta.value.trim();
+      ta.value = cur ? `${cur}\n${tagText}` : tagText;
+      ta.focus();
+    }
+
+    function resetCurrentCaseForm() {
+      document.getElementById('pt-name').value = '';
+      document.getElementById('pt-age').value = '';
+      document.getElementById('pt-phone').value = '';
+      document.getElementById('clinical-notes').value = '';
+      document.getElementById('audio-file-input').value = '';
+      window.rukhmaiAudioQueue = [];
+      window.rukhmaiRecordedBlob = null;
+      renderAudioQueueList();
+      const res = document.getElementById('rukhmai-ai-result-card');
+      res.classList.add('hidden');
+      res.innerHTML = '';
+    }
+
+    async function startRecording() {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        mediaRecorder = new MediaRecorder(stream);
+        audioChunks = [];
+        mediaRecorder.ondataavailable = e => { if (e.data.size > 0) audioChunks.push(e.data); };
+        mediaRecorder.onstop = () => {
+          window.rukhmaiRecordedBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || 'audio/webm' });
+          stream.getTracks().forEach(t => t.stop());
+          renderAudioQueueList();
+        };
+        mediaRecorder.start();
+        recSeconds = 0;
+        document.getElementById('rec-status').textContent = '🔴 Recording...';
+        document.getElementById('btn-start-rec').disabled = true;
+        document.getElementById('btn-stop-rec').disabled = false;
+        recInterval = setInterval(() => {
+          recSeconds++;
+          document.getElementById('rec-timer').textContent = `${String(Math.floor(recSeconds / 60)).padStart(2, '0')}:${String(recSeconds % 60).padStart(2, '0')}`;
+        }, 1000);
+      } catch (err) { alert('Microphone access denied.'); }
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+        clearInterval(recInterval);
+        document.getElementById('rec-status').textContent = '✅ Live audio recorded';
+        document.getElementById('btn-start-rec').disabled = false;
+        document.getElementById('btn-stop-rec').disabled = true;
+      }
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '';
+      const mb = bytes / (1024 * 1024);
+      return mb >= 1 ? `${mb.toFixed(1)} MB` : `${Math.round(bytes / 1024)} KB`;
+    }
+
+    function handleMultiAudioSelect(e) {
+      Array.from(e.target.files || []).forEach(f => window.rukhmaiAudioQueue.push({ blob: f, name: f.name }));
+      renderAudioQueueList();
+    }
+
+    function renderAudioQueueList() {
+      const box = document.getElementById('rukhmai-large-audio-list');
+      const all = [...window.rukhmaiAudioQueue];
+      if (window.rukhmaiRecordedBlob) all.push({ blob: window.rukhmaiRecordedBlob, name: 'Live_Mic_Recording.webm', isMic: true });
+      if (!all.length) { box.innerHTML = ''; return; }
+      box.innerHTML = all.map((item, idx) => `
+        <div class="flex items-center justify-between bg-teal-50 border border-teal-200 rounded-lg px-2.5 py-1 text-[11px] text-slate-800">
+          <span class="truncate max-w-[82%]"><strong>Clip ${idx + 1}:</strong> ${item.name} (${formatBytes(item.blob.size)})</span>
+          <button type="button" onclick="removeAudioClip(${idx}, ${!!item.isMic})" class="text-rose-600 font-bold px-1">✕</button>
+        </div>
+      `).join('');
+    }
+
+    function removeAudioClip(idx, isMic) {
+      if (isMic) window.rukhmaiRecordedBlob = null;
+      else window.rukhmaiAudioQueue.splice(idx, 1);
+      renderAudioQueueList();
+    }
+
+    async function uploadToGeminiFileApi(blob, fileName, mimeType, apiKey) {
+      const numBytes = blob.size;
+      const initResp = await fetch(`https://generativelanguage.googleapis.com/upload/v1beta/files?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: {
+          'X-Goog-Upload-Protocol': 'resumable',
+          'X-Goog-Upload-Command': 'start',
+          'X-Goog-Upload-Header-Content-Length': numBytes.toString(),
+          'X-Goog-Upload-Header-Content-Type': mimeType,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ file: { display_name: fileName || 'patient_audio' } })
+      });
+      if (!initResp.ok) throw new Error('Audio upload initialization failed.');
+      const uploadUrl = initResp.headers.get('x-goog-upload-url');
+      const uploadResp = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: { 'Content-Length': numBytes.toString(), 'X-Goog-Upload-Offset': '0', 'X-Goog-Upload-Command': 'upload, finalize' },
+        body: blob
+      });
+      const fileInfo = await uploadResp.json();
+      if (!uploadResp.ok || !fileInfo.file || !fileInfo.file.uri) throw new Error('Audio upload failed.');
+      return fileInfo.file.uri;
+    }
+
+    async function executeMasterAnalysis() {
+      const apiKey = getStoredApiKey();
+      if (!apiKey) { openCustomApiModal(); return; }
+
+      const patientName = document.getElementById('pt-name').value.trim() || 'Patient';
+      const ageGender = document.getElementById('pt-age').value.trim() || 'Not specified';
+      const mobile = document.getElementById('pt-phone').value.trim() || '';
+      const clinicalNotes = document.getElementById('clinical-notes').value.trim();
+      const followDays = parseInt(document.getElementById('next-followup-days').value, 10) || 15;
+
+      const clips = [...window.rukhmaiAudioQueue];
+      if (window.rukhmaiRecordedBlob) clips.push({ blob: window.rukhmaiRecordedBlob, name: 'Live_Recording.webm' });
+      if (!clips.length && !clinicalNotes) { alert('Please select/record audio OR enter clinical notes first.'); return; }
+
+      const box = document.getElementById('rukhmai-ai-result-card');
+      box.classList.remove('hidden');
+      const setStatus = msg => { box.innerHTML = `<div class="text-teal-800 font-bold py-6 text-center text-sm">⏳ ${msg}</div>`; };
+      setStatus(`Preparing ${clips.length} audio clip(s)...`);
+      box.scrollIntoView({ behavior: 'smooth' });
+
+      try {
+        let libText = '';
+        try {
+          const db = await openClinicLibraryDB();
+          const books = await new Promise(res => {
+            const r = db.transaction('books', 'readonly').objectStore('books').getAll();
+            r.onsuccess = () => res(r.result || []);
+            r.onerror = () => res([]);
+          });
+          libText = books.slice(0, 20).map(b => `[${b.title}]: ${(b.content || '').slice(0, 600)}`).join('\n---\n').slice(0, 12000);
+        } catch (e) {}
+
+        const modeInstruction = currentCaseMode === 'acute'
+          ? `MODE: ACUTE CASE (Concise & Fast). Focus ONLY on:
+1. Brief Acute Totality (Location, Sensation, Modalities, Concomitants)
+2. Top 3 Acute Homoeopathic Remedies with potency & repetition
+3. A section titled "RADAR_RUBRICS:" listing 4-6 verbatim Synthesis/Radar rubrics, one per line.`
+          : `MODE: CHRONIC CASE (Comprehensive). Include:
+1. Unified Patient Summary & Chief Complaints
+2. Sehgal's Mind Method & Present Predominating State (ROH)
+3. Dr. Rajan Sankaran's 8-Box & Sensation / Kingdom & Miasm Analysis
+4. Psychodynamic & Metaphorical Interpretation
+5. Top 4 Differential Homoeopathic Remedies with reference book support & posology (e.g., 200C in split water doses or LM potency; no biochemic remedies)
+6. A final section titled "RADAR_RUBRICS:" listing 6-10 exact verbatim Synthesis/Radar rubrics, one per line (format: MIND - RUBRIC - subrubric).`;
+
+        const prompt = `You are a senior Homoeopathic Consultant assisting Dr. Pradeep D. Bharambe (B.H.M.S.) at Rukhmai Homoeopathic Clinic.
+Analyze all audio clips and notes strictly in professional ENGLISH (translate Marathi/Hindi speech accurately).
+${modeInstruction}
+
+Patient: ${patientName} (${ageGender})
+Notes: ${clinicalNotes || 'See attached audio'}
+Library Excerpts:\n${libText}`;
+
+        const parts = [{ text: prompt }];
+        const totalBytes = clips.reduce((s, c) => s + (c.blob.size || 0), 0);
+        const useFileApi = totalBytes > 12 * 1024 * 1024;
+
+        for (let i = 0; i < clips.length; i++) {
+          const clip = clips[i];
+          const ext = (clip.name || '').split('.').pop().toLowerCase();
+          const mime = ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : ext === 'webm' ? 'audio/webm' : 'audio/mp3';
+          parts.push({ text: `--- Audio Clip ${i + 1} (${clip.name}) ---` });
+          if (useFileApi) {
+            setStatus(`Uploading Clip ${i + 1}/${clips.length} (${formatBytes(clip.blob.size)})...`);
+            parts.push({ fileData: { mimeType: mime, fileUri: await uploadToGeminiFileApi(clip.blob, clip.name, mime, apiKey) } });
+          } else {
+            const b64 = await new Promise((res, rej) => {
+              const fr = new FileReader();
+              fr.onloadend = () => res(fr.result.split(',')[1]);
+              fr.onerror = rej;
+              fr.readAsDataURL(clip.blob);
+            });
+            parts.push({ inlineData: { mimeType: mime, data: b64 } });
+          }
+        }
+
+        setStatus(`Running ${currentCaseMode.toUpperCase()} analysis with Gemini AI...`);
+        const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] })
+        });
+        const data = await resp.json();
+        if (!resp.ok || data.error) throw new Error((data.error && data.error.message) || 'API Error');
+
+        const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || 'No response';
+        const formattedHtml = rawText.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.*?)\*\*/g, '<strong class="text-teal-950 font-bold">$1</strong>').replace(/\n/g, '<br>');
+
+        // Feature 2: Extract Radar 10.0 Ready Rubrics
+        const rubricMatch = rawText.split(/RADAR_RUBRICS:/i)[1];
+        const cleanRubrics = rubricMatch ? rubricMatch.trim().split('\n').map(l => l.replace(/^[\-\*\d\.\s]+/, '').trim()).filter(l => l.length > 3).join('\n') : '';
+
+        // Auto-save with next follow-up date
+        saveAnalyzedCaseRecord(patientName, ageGender, mobile, clinicalNotes, rawText, followDays);
+
+        box.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-teal-100 pb-3">
+            <div>
+              <span class="inline-block bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full mb-1">✅ Saved (${currentCaseMode.toUpperCase()}) • Follow-up in ${followDays} days</span>
+              <h3 class="text-base sm:text-lg font-extrabold text-teal-900">📋 Case Analysis: ${patientName}</h3>
+            </div>
+            <div class="flex gap-1.5">
+              <button type="button" onclick="copyReportText()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold px-3 py-1.5 rounded-lg border border-slate-300">📋 Copy</button>
+              <button type="button" onclick="shareReportWhatsApp()" class="bg-green-600 text-white text-xs font-bold px-3 py-1.5 rounded-lg">💬 Share</button>
+            </div>
+          </div>
+
+          ${cleanRubrics ? `
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-indigo-900">🖥️ Radar 10.0 / Synthesis Ready Rubrics</span>
+              <button type="button" onclick="copyRadarRubrics()" class="bg-indigo-700 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg">Copy Rubrics</button>
+            </div>
+            <pre id="radar-rubrics-box" class="text-[11.5px] font-mono text-indigo-950 whitespace-pre-wrap leading-relaxed">${cleanRubrics.replace(/</g, '&lt;')}</pre>
+          </div>` : ''}
+
+          <div id="rukhmai-report-body" class="text-sm text-slate-800 leading-relaxed">${formattedHtml}</div>
+
+          <!-- Feature 3: Centesimal & LM Potency WhatsApp Calculator -->
+          <div class="mt-4 p-3.5 bg-green-50 rounded-2xl border border-green-200 space-y-2.5">
+            <h4 class="text-xs font-bold text-green-900">💬 WhatsApp औषध घेण्याच्या सूचना (Centesimal & LM Potency)</h4>
+            <div class="grid grid-cols-2 gap-2">
+              <input type="text" id="wa-remedy-name" placeholder="औषध (उदा. Natrum Mur)" class="px-2.5 py-1.5 text-xs bg-white border border-green-300 rounded-lg">
+              <select id="wa-lm-potency" class="px-2.5 py-1.5 text-xs bg-white border border-green-300 rounded-lg">
+                <option value="0/1">LM 0/1</option><option value="0/2">LM 0/2</option><option value="0/3">LM 0/3</option>
+                <option value="0/4">LM 0/4</option><option value="0/5">LM 0/5</option><option value="0/6">LM 0/6</option>
+              </select>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="sendDosageInstructionsWA('water3')" class="bg-green-600 text-white text-xs font-bold px-3 py-2 rounded-xl">💧 पाण्यातील ३ डोस (15 मि.)</button>
+              <button type="button" onclick="sendDosageInstructionsWA('regular')" class="bg-teal-700 text-white text-xs font-bold px-3 py-2 rounded-xl">💊 नियमित डोस</button>
+              <button type="button" onclick="sendDosageInstructionsWA('lm')" class="bg-emerald-800 text-white text-xs font-bold px-3 py-2 rounded-xl">🧪 LM Potency डोस (10 Strokes)</button>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        box.innerHTML = `<div class="p-4 bg-red-50 text-red-800 rounded-xl text-sm"><strong>Error:</strong> ${err.message}</div>`;
+      }
+    }
+
+    function copyRadarRubrics() {
+      const el = document.getElementById('radar-rubrics-box');
+      if (el) navigator.clipboard.writeText(el.innerText).then(() => alert('✅ Radar 10.0 rubrics copied!'));
+    }
+
+    function copyReportText() {
+      const el = document.getElementById('rukhmai-report-body');
+      if (el) navigator.clipboard.writeText(el.innerText).then(() => alert('✅ Report copied!'));
+    }
+
+    function shareReportWhatsApp() {
+      const patientName = document.getElementById('pt-name').value.trim() || 'Patient';
+      const rawMobile = document.getElementById('pt-phone').value.replace(/\D/g, '');
+      const el = document.getElementById('rukhmai-report-body');
+      if (!el) return;
+      const msg = encodeURIComponent(`*Rukhmai Homoeopathic Clinic*\nPatient: *${patientName}*\n\n${el.innerText}`.slice(0, 3800));
+      window.open(rawMobile.length === 10 ? `https://wa.me/91${rawMobile}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
+    }
+
+    function sendDosageInstructionsWA(mode) {
+      const patientName = document.getElementById('pt-name').value.trim();
+      const rawMobile = document.getElementById('pt-phone').value.replace(/\D/g, '');
+      const remedyName = (document.getElementById('wa-remedy-name')?.value || '').trim();
+      const lmPot = document.getElementById('wa-lm-potency')?.value || '0/1';
+      const greeting = patientName ? `नमस्कार *${patientName}*,` : `नमस्कार,`;
+      const medLine = remedyName ? `\n💊 *औषध:* ${remedyName}${mode === 'lm' ? ' (' + lmPot + ')' : ''}\n` : `\n`;
+
+      let inst = '';
+      if (mode === 'water3') {
+        inst = `*औषध घेण्याची पद्धत (पाण्यातील ३ डोस):*\n१. अर्धा कप साध्या पाण्यात दिलेल्या गोळ्या विरघळून घ्या.\n२. हे पाणी *३ समान भागांत दर १५ मिनिटांच्या अंतराने* प्यावे.`;
+      } else if (mode === 'lm') {
+        inst = `*LM Potency (${lmPot}) औषध घेण्याची पद्धत:*\n१. औषधाची बाटली घेण्यापूर्वी तळहातावर *१० वेळा जोरकस आपटून (10 Strokes)* घ्या.\n२. अर्धा कप स्वच्छ पाण्यात त्यातून *१ चमचा / ५ थेंब* औषध टाकून ढवळून घ्या.\n३. त्या पाण्यातून फक्त *१ चमचा (1 tsp)* पाणी सकाळी उपाशीपोटी घ्यावे (उरलेले पाणी फेकून द्या).`;
+      } else {
+        inst = `*औषध घेण्याची पद्धत:*\n१. झाकणात *४ गोळ्या* घेऊन थेट जिभेवर चघळाव्यात.\n२. हे औषध *सकाळी उपाशीपोटी व संध्याकाळी* घ्यावे.`;
+      }
+
+      const footer = `\n\n*पथ्य:* औषधापूर्वी व नंतर २० मिनिटे काहीही खाऊ/पिऊ नये.\n🏥 *रुख्माई होमिओपॅथीक क्लिनीक* | डॉ. प्रदीप दि. भारंबे (9096737367)`;
+      const msg = encodeURIComponent(`${greeting}${medLine}\n${inst}${footer}`);
+      window.open(rawMobile.length === 10 ? `https://wa.me/91${rawMobile}?text=${msg}` : `https://wa.me/?text=${msg}`, '_blank');
+    }
+
+    // Offline Cases IndexedDB with Feature 7: Audio Playback
+    function openOfflineCasesDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('RukhmaiOfflineCasesDB', 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('offline_cases')) db.createObjectStore('offline_cases', { keyPath: 'id', autoIncrement: true });
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+
+    async function saveCurrentCaseOffline() {
+      const patientName = document.getElementById('pt-name').value.trim() || 'Unnamed Patient';
+      const ageGender = document.getElementById('pt-age').value.trim();
+      const mobile = document.getElementById('pt-phone').value.trim();
+      const clinicalNotes = document.getElementById('clinical-notes').value.trim();
+      const firstClip = window.rukhmaiAudioQueue[0] || (window.rukhmaiRecordedBlob ? { blob: window.rukhmaiRecordedBlob, name: 'Recorded_Audio.webm' } : null);
+      if (!firstClip && !clinicalNotes && patientName === 'Unnamed Patient') { alert('Please enter patient details or audio first.'); return; }
+
+      const db = await openOfflineCasesDB();
+      await new Promise((res, rej) => {
+        const tx = db.transaction('offline_cases', 'readwrite');
+        tx.objectStore('offline_cases').add({
+          patientName, ageGender, mobile, clinicalNotes,
+          audioBlob: firstClip ? firstClip.blob : null,
+          audioName: firstClip ? firstClip.name : '',
+          savedAt: new Date().toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })
+        });
+        tx.oncomplete = res; tx.onerror = rej;
+      });
+      alert(`✅ Case for "${patientName}" saved offline!`);
+      renderOfflineCasesList();
+    }
+
+    async function renderOfflineCasesList() {
+      try {
+        const db = await openOfflineCasesDB();
+        const cases = await new Promise(res => {
+          const r = db.transaction('offline_cases', 'readonly').objectStore('offline_cases').getAll();
+          r.onsuccess = () => res(r.result || []); r.onerror = () => res([]);
+        });
+        const panel = document.getElementById('offline-cases-panel');
+        if (!cases.length) { panel.classList.add('hidden'); return; }
+        panel.classList.remove('hidden');
+        panel.innerHTML = `
+          <h4 class="text-xs sm:text-sm font-bold text-amber-900 mb-2.5 flex justify-between">
+            <span>📦 Saved Offline Cases (${cases.length})</span>
+            <span class="font-normal text-amber-700">Play audio or Analyze online</span>
+          </h4>
+          <div class="space-y-2.5">
+            ${cases.slice().reverse().map(c => {
+              const audioUrl = c.audioBlob ? URL.createObjectURL(c.audioBlob) : '';
+              return `
+              <div class="bg-white p-3 rounded-xl border border-amber-200 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <p class="font-bold text-slate-800 text-xs sm:text-sm truncate">${c.patientName}</p>
+                    <p class="text-[11px] text-slate-500 truncate">${c.audioName ? '🎵 ' + c.audioName : '📝 Text Notes'} • ${c.savedAt}</p>
+                  </div>
+                  <div class="flex gap-1.5 shrink-0">
+                    <button type="button" onclick="loadAndAnalyzeOfflineCase(${c.id})" class="bg-teal-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">✨ Analyze</button>
+                    <button type="button" onclick="deleteOfflineCase(${c.id})" class="bg-red-50 text-red-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg">✕</button>
+                  </div>
+                </div>
+                ${audioUrl ? `<audio controls src="${audioUrl}" class="w-full h-8"></audio>` : ''}
+              </div>`;
+            }).join('')}
+          </div>
+        `;
+      } catch (e) {}
+    }
+
+    async function loadAndAnalyzeOfflineCase(id) {
+      const db = await openOfflineCasesDB();
+      const rec = await new Promise(res => {
+        const r = db.transaction('offline_cases', 'readonly').objectStore('offline_cases').get(id);
+        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+      });
+      if (!rec) return;
+      document.getElementById('pt-name').value = rec.patientName || '';
+      document.getElementById('pt-age').value = rec.ageGender || '';
+      document.getElementById('pt-phone').value = rec.mobile || '';
+      document.getElementById('clinical-notes').value = rec.clinicalNotes || '';
+      if (rec.audioBlob) {
+        window.rukhmaiAudioQueue = [{ blob: rec.audioBlob, name: rec.audioName || 'offline_audio.mp3' }];
+        renderAudioQueueList();
+      }
+      executeMasterAnalysis();
+    }
+
+    async function deleteOfflineCase(id) {
+      if (!confirm('Delete this offline case?')) return;
+      const db = await openOfflineCasesDB();
+      const tx = db.transaction('offline_cases', 'readwrite');
+      tx.objectStore('offline_cases').delete(id);
+      tx.oncomplete = renderOfflineCasesList;
+    }
+
+    // Features 4 & 5: Grouped Patient Timeline & WhatsApp Follow-up Reminders
+    function getSavedRukhmaiCases() {
+      try {
+        const list = JSON.parse(localStorage.getItem(RUKHMAI_CASES_KEY) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+
+    function saveAnalyzedCaseRecord(patientName, ageGender, mobile, clinicalNotes, analysis, followDays = 15) {
+      const remMatch = analysis.match(/(?:1\.|Top|Primary|Remedy|Simillimum)[^:\n]*:\s*\**([A-Z][a-z]+(?:\s+[a-z]+)?)/);
+      const nextDateObj = new Date();
+      nextDateObj.setDate(nextDateObj.getDate() + followDays);
+      const list = getSavedRukhmaiCases();
+      list.unshift({
+        id: Date.now(),
+        patientName, ageGender, mobile, clinicalNotes,
+        remedy: remMatch ? remMatch[1].trim() : '',
+        analysis,
+        date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
+        time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+        nextFollowUp: nextDateObj.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+      });
+      localStorage.setItem(RUKHMAI_CASES_KEY, JSON.stringify(list));
+      renderSavedPatientCasesList();
+    }
+
+    function renderSavedPatientCasesList(query = '') {
+      const wrap = document.getElementById('rukhmai-saved-cases-list-wrap');
+      if (!wrap) return;
+      const q = query.trim().toLowerCase();
+      const all = getSavedRukhmaiCases();
+      const filtered = q ? all.filter(c => (c.patientName || '').toLowerCase().includes(q) || (c.remedy || '').toLowerCase().includes(q) || (c.mobile || '').includes(q)) : all;
+      if (!filtered.length) { wrap.innerHTML = `<p class="text-center text-xs text-slate-500 py-6">No saved cases found.</p>`; return; }
+
+      // Group visits by patient name for Timeline View
+      const grouped = {};
+      filtered.forEach(c => {
+        const key = (c.patientName || 'Unnamed').trim().toLowerCase();
+        if (!grouped[key]) grouped[key] = { name: c.patientName, ageGender: c.ageGender, mobile: c.mobile, visits: [] };
+        grouped[key].visits.push(c);
+      });
+
+      wrap.innerHTML = Object.values(grouped).map(p => `
+        <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3 space-y-2.5">
+          <div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-2">
+            <div>
+              <div class="font-bold text-slate-900 text-sm">${p.name} ${p.ageGender ? `<span class="font-normal text-slate-500 text-xs">(${p.ageGender})</span>` : ''}</div>
+              <div class="text-[11px] text-teal-800 font-semibold">Visits: ${p.visits.length} ${p.visits[0].nextFollowUp ? `• Next Follow-up: ${p.visits[0].nextFollowUp}` : ''}</div>
+            </div>
+            <button type="button" onclick="sendFollowUpReminderWA('${(p.name || '').replace(/'/g, "\\'")}', '${p.mobile || ''}', '${p.visits[0].nextFollowUp || ''}')" class="bg-green-600 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg">📲 Send Reminder</button>
+          </div>
+          <div class="space-y-2 pl-2 border-l-2 border-teal-400">
+            ${p.visits.map((c, idx) => `
+              <div class="bg-white border border-slate-200 rounded-xl p-2.5">
+                <div class="flex justify-between items-start gap-2">
+                  <div class="text-[11px] text-slate-600">
+                    <strong class="text-teal-900">Visit #${p.visits.length - idx}</strong> • 📅 ${c.date} (${c.time}) ${c.remedy ? `• 💊 <strong>${c.remedy}</strong>` : ''}
+                  </div>
+                  <button type="button" onclick="deleteSavedCase(${c.id})" class="text-rose-600 text-[11px] font-bold">✕</button>
+                </div>
+                <div class="flex gap-2 mt-2">
+                  <button type="button" onclick="document.getElementById('rep-${c.id}').classList.toggle('hidden')" class="flex-1 bg-teal-700 text-white text-[11px] font-semibold py-1 rounded-lg">📄 View Report</button>
+                  <button type="button" onclick="loadFollowupFromSaved(${c.id})" class="flex-1 bg-white text-teal-700 border border-teal-700 text-[11px] font-semibold py-1 rounded-lg">🔄 New Follow-up</button>
+                </div>
+                <div id="rep-${c.id}" class="hidden mt-2 pt-2 border-t border-slate-200 text-xs text-slate-800 whitespace-pre-wrap max-h-60 overflow-y-auto">${(c.analysis || '').replace(/</g, '&lt;')}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function sendFollowUpReminderWA(name, mobile, nextDate) {
+      const cleanMob = (mobile || '').replace(/\D/g, '');
+      const text = encodeURIComponent(`नमस्कार *${name}*,\n\nरुख्माई होमिओपॅथीक क्लिनीककडून स्मरणपत्र: आपला पुढील फॉलो-अप *${nextDate || 'लवकरच'}* रोजी आहे. कृपया सोयीप्रमाणे क्लिनीकमध्ये यावे किंवा कळवावे.\n\n🏥 *रुख्माई होमिओपॅथीक क्लिनीक*\nडॉ. प्रदीप दि. भारंबे (B.H.M.S.)\nवेळ: सकाळी ९ ते १ | संध्याकाळी ५ ते ९\nसंपर्क: 9096737367`);
+      window.open(cleanMob.length === 10 ? `https://wa.me/91${cleanMob}?text=${text}` : `https://wa.me/?text=${text}`, '_blank');
+    }
+
+    function deleteSavedCase(id) {
+      if (!confirm('Delete this visit record?')) return;
+      localStorage.setItem(RUKHMAI_CASES_KEY, JSON.stringify(getSavedRukhmaiCases().filter(c => c.id !== id)));
+      renderSavedPatientCasesList();
+    }
+
+    function loadFollowupFromSaved(id) {
+      const rec = getSavedRukhmaiCases().find(c => c.id === id);
+      if (!rec) return;
+      switchTab('new');
+      document.getElementById('pt-name').value = rec.patientName || '';
+      document.getElementById('pt-age').value = rec.ageGender || '';
+      document.getElementById('pt-phone').value = rec.mobile || '';
+      document.getElementById('clinical-notes').value = `FOLLOW-UP (Prev Visit: ${rec.date}${rec.remedy ? ' | Rx: ' + rec.remedy : ''})\nCurrent Follow-up Notes: `;
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function exportBackupJSON() {
+      const cases = getSavedRukhmaiCases();
+      if (!cases.length) { alert('No saved cases to backup.'); return; }
+      const blob = new Blob([JSON.stringify(cases, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `Rukhmai_Clinic_Backup_${new Date().toISOString().slice(0, 10)}.json`; a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const imported = JSON.parse(reader.result);
+          if (!Array.isArray(imported)) throw new Error('Invalid JSON file');
+          const cur = getSavedRukhmaiCases();
+          const ids = new Set(cur.map(x => x.id));
+          imported.forEach(item => { if (!ids.has(item.id)) cur.push(item); });
+          localStorage.setItem(RUKHMAI_CASES_KEY, JSON.stringify(cur));
+          renderSavedPatientCasesList();
+          alert(`✅ Restored! Total visits: ${cur.length}`);
+        } catch (err) { alert('Restore error: ' + err.message); }
+      };
+      reader.readAsText(file);
+    }
+
+    // Digital Library + Global Book Search
+    function openClinicLibraryDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open('RukhmaiEnglishLibraryDB', 1);
+        req.onupgradeneeded = e => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('books')) db.createObjectStore('books', { keyPath: 'id', autoIncrement: true });
+        };
+        req.onsuccess = e => resolve(e.target.result);
+        req.onerror = e => reject(e.target.error);
+      });
+    }
+
+    async function runGlobalLibrarySearch() {
+      const q = document.getElementById('global-book-query').value.trim().toLowerCase();
+      const box = document.getElementById('global-search-results');
+      if (!q) { box.classList.add('hidden'); return; }
+      box.classList.remove('hidden');
+      box.innerHTML = '<p class="text-xs text-amber-800">Searching across all books...</p>';
+      try {
+        const db = await openClinicLibraryDB();
+        const books = await new Promise(res => {
+          const r = db.transaction('books', 'readonly').objectStore('books').getAll();
+          r.onsuccess = () => res(r.result || []); r.onerror = () => res([]);
+        });
+        const matches = [];
+        books.forEach(b => {
+          const text = b.content || '';
+          const idx = text.toLowerCase().indexOf(q);
+          if (idx !== -1) {
+            const snippet = text.slice(Math.max(0, idx - 70), idx + 130).replace(/\s+/g, ' ');
+            matches.push({ id: b.id, title: b.title, snippet, pagePart: Math.floor(idx / 3000) });
+          }
+        });
+        if (!matches.length) {
+          box.innerHTML = '<p class="text-xs text-slate-500">No matches found in your library.</p>';
+          return;
+        }
+        box.innerHTML = matches.map(m => `
+          <div onclick="openEnglishBookAtPart(${m.id}, ${m.pagePart}, '${q.replace(/'/g, "\\'")}')" class="bg-white p-2.5 rounded-lg border border-amber-200 cursor-pointer hover:bg-amber-50">
+            <div class="text-xs font-bold text-teal-900">📖 ${m.title}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5">...${m.snippet.replace(/</g, '&lt;')}...</div>
+          </div>
+        `).join('');
+      } catch (e) { box.innerHTML = '<p class="text-xs text-red-600">Search error.</p>'; }
+    }
+
+    async function processUploadedPDFs(fileList) {
+      const files = Array.from(fileList || []);
+      if (!files.length || !window.pdfjsLib) return;
+      const category = document.getElementById('book-category').value;
+      const db = await openClinicLibraryDB();
+      let added = 0;
+      for (const file of files) {
+        if (!file.name.toLowerCase().endsWith('.pdf')) continue;
+        try {
+          const buf = await file.arrayBuffer();
+          const pdf = await pdfjsLib.getDocument({ data: buf }).promise;
+          let chunks = [], textPages = 0;
+          for (let p = 1; p <= pdf.numPages; p++) {
+            const page = await pdf.getPage(p);
+            const content = await page.getTextContent();
+            const str = content.items.map(i => i.str).join(' ').trim();
+            if (str.length > 15) textPages++;
+            chunks.push(str + `\n\n--- Page ${p} ---\n\n`);
+            page.cleanup();
+          }
+          await new Promise((res, rej) => {
+            const tx = db.transaction('books', 'readwrite');
+            tx.objectStore('books').add({ title: file.name.replace(/\.pdf$/i, ''), category, totalPages: pdf.numPages, textPages, content: chunks.join(''), date: new Date().toLocaleDateString('en-GB') });
+            tx.oncomplete = res; tx.onerror = rej;
+          });
+          await pdf.destroy();
+          added++;
+          renderEnglishLibraryBooks();
+        } catch (err) {}
+      }
+      if (added) alert(`✅ ${added} book(s) added to your library!`);
+    }
+
+    async function renderEnglishLibraryBooks() {
+      try {
+        const db = await openClinicLibraryDB();
+        const books = await new Promise(res => {
+          const r = db.transaction('books', 'readonly').objectStore('books').getAll();
+          r.onsuccess = () => res(r.result || []); r.onerror = () => res([]);
+        });
+        document.getElementById('books-count').textContent = books.length;
+        document.getElementById('inline-lib-count').textContent = books.length;
+        const container = document.getElementById('custom-books-container');
+        if (!container) return;
+        const catFilter = document.getElementById('library-filter')?.value || 'ALL';
+        const searchQ = (document.getElementById('library-search')?.value || '').trim().toLowerCase();
+        const filtered = books.filter(b => (catFilter === 'ALL' || b.category === catFilter) && (!searchQ || (b.title || '').toLowerCase().includes(searchQ)));
+        if (!filtered.length) { container.innerHTML = '<p class="text-center text-xs text-slate-500 py-6">No books found.</p>'; return; }
+        container.innerHTML = filtered.map(b => `
+          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
+            <div class="min-w-0 flex-1 cursor-pointer" onclick="openEnglishBookAtPart(${b.id}, 0, '')">
+              <span class="inline-block text-[10px] bg-teal-100 text-teal-800 px-2 py-0.5 rounded font-semibold mb-1">${b.category || 'Reference'}</span>
+              <h4 class="font-bold text-slate-800 text-sm underline decoration-teal-600 truncate">${b.title}</h4>
+              <p class="text-[11px] text-slate-500">Pages: ${b.totalPages} (Text: ${b.textPages}) • ${b.date}</p>
+            </div>
+            <button type="button" onclick="deleteEnglishBook(${b.id})" class="bg-red-50 text-red-600 text-xs font-semibold px-2.5 py-1.5 rounded-lg shrink-0">Remove</button>
+          </div>
+        `).join('');
+      } catch (e) {}
+    }
+
+    async function deleteEnglishBook(id) {
+      if (!confirm('Remove this book?')) return;
+      const db = await openClinicLibraryDB();
+      const tx = db.transaction('books', 'readwrite');
+      tx.objectStore('books').delete(id);
+      tx.oncomplete = renderEnglishLibraryBooks;
+    }
+
+    async function openEnglishBookAtPart(id, partIndex = 0, highlightTerm = '') {
+      const db = await openClinicLibraryDB();
+      const book = await new Promise(res => {
+        const r = db.transaction('books', 'readonly').objectStore('books').get(id);
+        r.onsuccess = () => res(r.result); r.onerror = () => res(null);
+      });
+      if (!book || !book.content) { alert('No readable text found in this PDF.'); return; }
+      readerPages = [];
+      for (let i = 0; i < book.content.length; i += 3000) readerPages.push(book.content.slice(i, i + 3000));
+      currentReaderPage = Math.min(partIndex, Math.max(0, readerPages.length - 1));
+      document.getElementById('reader-book-title').textContent = '📖 ' + book.title;
+      document.getElementById('reader-search-input').value = highlightTerm;
+      renderReaderPage(highlightTerm);
+      document.getElementById('book-reader-modal').classList.remove('hidden');
+    }
+
+    function renderReaderPage(term = '') {
+      const total = readerPages.length || 1;
+      document.getElementById('reader-page-info').textContent = `Part ${currentReaderPage + 1} / ${total}`;
+      document.getElementById('reader-jump-input').value = currentReaderPage + 1;
+      document.getElementById('reader-prev-btn').disabled = currentReaderPage <= 0;
+      document.getElementById('reader-next-btn').disabled = currentReaderPage >= total - 1;
+      const area = document.getElementById('reader-content-area');
+      const content = readerPages[currentReaderPage] || '';
+      if (term) {
+        const safe = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const esc = content.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        area.innerHTML = esc.replace(new RegExp(`(${safe})`, 'gi'), '<mark class="bg-amber-300 px-1 rounded font-bold">$1</mark>');
+      } else { area.textContent = content; }
+      area.scrollTop = 0;
+    }
+
+    function changeReaderPage(d) {
+      const n = currentReaderPage + d;
+      if (n >= 0 && n < readerPages.length) { currentReaderPage = n; renderReaderPage(document.getElementById('reader-search-input').value.trim()); }
+    }
+    function jumpToReaderPage(v) {
+      const n = parseInt(v, 10) - 1;
+      if (!isNaN(n) && n >= 0 && n < readerPages.length) { currentReaderPage = n; renderReaderPage(document.getElementById('reader-search-input').value.trim()); }
+    }
+    function searchInReader() {
+      const q = document.getElementById('reader-search-input').value.trim().toLowerCase();
+      if (!q) { renderReaderPage(); return; }
+      for (let i = currentReaderPage + 1; i < readerPages.length; i++) {
+        if (readerPages[i].toLowerCase().includes(q)) { currentReaderPage = i; renderReaderPage(q); return; }
+      }
+      for (let i = 0; i <= currentReaderPage; i++) {
+        if (readerPages[i].toLowerCase().includes(q)) { currentReaderPage = i; renderReaderPage(q); return; }
+      }
+      alert('Term not found in this book.');
+    }
+  </script>
+</body>
+</html>
