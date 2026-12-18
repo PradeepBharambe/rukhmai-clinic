@@ -1,4 +1,4 @@
-const CACHE_NAME = 'rukhmai-offline-v4';
+const CACHE_NAME = 'rukhmai-offline-v5'; 
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(
