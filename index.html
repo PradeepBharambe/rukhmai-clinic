@@ -1,4 +1,45 @@
 <script>
+  // 'high demand' एरर आल्यास आपोआप दुसऱ्या Gemini मॉडेलवर स्विच करून विश्लेषण पूर्ण करणारा कोड
+  (function enableGeminiAutoFallback() {
+    const origFetch = window.fetch.bind(window);
+    const fallbackModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+
+    window.fetch = async function(url, options) {
+      const urlStr = typeof url === 'string' ? url : '';
+      if (!urlStr.includes(':generateContent')) {
+        return origFetch(url, options);
+      }
+
+      let response = await origFetch(url, options);
+      let cloneText = '';
+      try {
+        cloneText = await response.clone().text();
+      } catch (e) {}
+
+      // जर high demand / 503 / 429 एरर आला तर दुसरे मॉडेल आपोआप वापरणे
+      const isOverloaded = !response.ok && (
+        response.status === 503 ||
+        response.status === 429 ||
+        /high demand|overloaded|try again later|quota/i.test(cloneText)
+      );
+
+      if (!isOverloaded) return response;
+
+      for (const altModel of fallbackModels) {
+        const altUrl = urlStr.replace(/\/models\/[^:]+:generateContent/, `/models/${altModel}:generateContent`);
+        if (altUrl === urlStr) continue;
+        try {
+          await new Promise(r => setTimeout(r, 1200));
+          const retryResp = await origFetch(altUrl, options);
+          if (retryResp.ok) return retryResp;
+        } catch (err) {}
+      }
+
+      return response;
+    };
+  })();
+</script>
+<script>
   window.addEventListener('DOMContentLoaded', () => {
     setTimeout(() => {
       const pdfInp = document.getElementById('pdf-upload-input');
