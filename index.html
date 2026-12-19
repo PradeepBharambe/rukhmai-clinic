@@ -1,4 +1,123 @@
 <script>
+  // विश्लेषणानंतर फक्त निवडलेले Rubrics रुग्णाच्या नावासह सेव्ह करण्यासाठी स्वतंत्र सेक्शन
+  (function enableSavedRubricsVault() {
+    const RUBRICS_KEY = 'rukhmai_saved_rubrics_vault_v1';
+
+    function getRubricsVault() {
+      try {
+        const list = JSON.parse(localStorage.getItem(RUBRICS_KEY) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch (e) { return []; }
+    }
+
+    function saveRubricsVault(list) {
+      localStorage.setItem(RUBRICS_KEY, JSON.stringify(list));
+    }
+
+    // १. AI रिपोर्ट तयार होताच 'Radar 10.0 Rubrics' बॉक्समध्ये 'Save Rubrics' बटण जोडणे
+    function attachSaveRubricButton() {
+      const rubricBox = document.getElementById('radar-rubrics-box');
+      if (!rubricBox || document.getElementById('btn-save-rubrics-to-vault')) return;
+
+      const btn = document.createElement('button');
+      btn.id = 'btn-save-rubrics-to-vault';
+      btn.type = 'button';
+      btn.textContent = '💾 Save Rubrics';
+      btn.style.cssText = 'background:#0f766e; color:#fff; font-size:11px; font-weight:700; padding:4px 10px; border-radius:8px; margin-left:6px; border:none; cursor:pointer;';
+      btn.onclick = function() {
+        const patientName = (document.getElementById('pt-name')?.value || '').trim() || 'Unnamed Patient';
+        const rawRubrics = (rubricBox.innerText || '').trim();
+        if (!rawRubrics) { alert('No rubrics found to save.'); return; }
+
+        const list = getRubricsVault();
+        list.unshift({
+          id: Date.now(),
+          patientName: patientName,
+          rubrics: rawRubrics,
+          date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
+        });
+        saveRubricsVault(list);
+        btn.textContent = '✅ Saved!';
+        btn.style.background = '#059669';
+        renderRubricsVaultSection();
+        setTimeout(() => { btn.textContent = '💾 Save Rubrics'; btn.style.background = '#0f766e'; }, 2000);
+      };
+
+      const copyBtn = rubricBox.parentElement.querySelector('button');
+      if (copyBtn && copyBtn.parentElement) {
+        copyBtn.parentElement.appendChild(btn);
+      } else {
+        rubricBox.parentElement.appendChild(btn);
+      }
+    }
+
+    // २. Follow-up टॅबमध्ये 'Saved Rubrics Archive' चा स्वतंत्र सेक्शन दाखवणे
+    function renderRubricsVaultSection() {
+      const followupView = document.getElementById('view-followup');
+      if (!followupView) return;
+
+      let section = document.getElementById('rukhmai-saved-rubrics-section');
+      if (!section) {
+        section = document.createElement('div');
+        section.id = 'rukhmai-saved-rubrics-section';
+        section.className = 'bg-indigo-50/80 rounded-2xl shadow-sm border border-indigo-200 p-4 space-y-3';
+        followupView.insertBefore(section, followupView.firstChild);
+      }
+
+      const list = getRubricsVault();
+      if (!list.length) {
+        section.innerHTML = `
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-indigo-950">📌 Saved Rubrics Archive (0)</h3>
+          </div>
+          <p class="text-xs text-indigo-800/80">विश्लेषणानंतर <strong>💾 Save Rubrics</strong> वर टॅप केल्यावर रुग्णाचे रुब्रिक्स इथे कायमचे सेव्ह होतील (ऑडिओ फाईल सेव्ह न होता).</p>
+        `;
+        return;
+      }
+
+      section.innerHTML = `
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-bold text-indigo-950">📌 Saved Rubrics Archive (${list.length})</h3>
+          <span class="text-[11px] font-semibold text-indigo-700">Radar 10.0 Ready</span>
+        </div>
+        <div class="space-y-2 max-h-72 overflow-y-auto">
+          ${list.map(item => `
+            <div class="bg-white border border-indigo-200 rounded-xl p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-900">${item.patientName} <span class="font-normal text-slate-500">(${item.date})</span></span>
+                <div class="flex gap-1.5">
+                  <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('rv-${item.id}').innerText); alert('✅ Rubrics copied for Radar 10.0!');" class="bg-indigo-700 text-white text-[10px] font-bold px-2 py-1 rounded">Copy</button>
+                  <button type="button" onclick="window.deleteSavedRubricItem(${item.id})" class="bg-rose-50 text-rose-600 text-[10px] font-bold px-2 py-1 rounded">✕</button>
+                </div>
+              </div>
+              <pre id="rv-${item.id}" class="text-[11px] font-mono text-indigo-950 whitespace-pre-wrap leading-relaxed bg-indigo-50/40 p-2 rounded-lg">${item.rubrics.replace(/</g, '&lt;')}</pre>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    window.deleteSavedRubricItem = function(id) {
+      if (!confirm('हे सेव्ह केलेले रुब्रिक्स काढून टाकायचे का?')) return;
+      saveRubricsVault(getRubricsVault().filter(x => x.id !== id));
+      renderRubricsVaultSection();
+    };
+
+    const obs = new MutationObserver(() => {
+      attachSaveRubricButton();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      renderRubricsVaultSection();
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+    window.addEventListener('load', () => {
+      renderRubricsVaultSection();
+      attachSaveRubricButton();
+    });
+  })();
+</script>
+<script>
   // मोबाईलचे Back बटण दाबल्यावर अ‍ॅप सरळ बंद होऊ नये यासाठी
   (function preventAccidentalBackExit() {
     let lastBackPress = 0;
