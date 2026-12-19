@@ -1,4 +1,61 @@
 <script>
+  // मोबाईलचे Back बटण दाबल्यावर अ‍ॅप सरळ बंद होऊ नये यासाठी
+  (function preventAccidentalBackExit() {
+    let lastBackPress = 0;
+
+    function pushGuardState() {
+      try { history.pushState({ rukhmaiGuard: true }, '', location.href); } catch (e) {}
+    }
+
+    window.addEventListener('DOMContentLoaded', pushGuardState);
+    window.addEventListener('load', pushGuardState);
+
+    window.addEventListener('popstate', function() {
+      // १. जर Book Reader किंवा API Key पॉप-अप उघडा असेल तर तो आधी बंद करणे
+      const readerModal = document.getElementById('book-reader-modal');
+      if (readerModal && !readerModal.classList.contains('hidden')) {
+        readerModal.classList.add('hidden');
+        pushGuardState();
+        return;
+      }
+      const apiModal = document.getElementById('custom-api-modal');
+      if (apiModal && !apiModal.classList.contains('hidden')) {
+        apiModal.classList.add('hidden');
+        pushGuardState();
+        return;
+      }
+
+      // २. जर Library किंवा Follow-up टॅबवर असाल तर आधी New Case टॅबवर परत जाणे
+      const newView = document.getElementById('view-new');
+      if (newView && newView.classList.contains('hidden') && typeof switchTab === 'function') {
+        switchTab('new');
+        pushGuardState();
+        return;
+      }
+
+      // ३. मुख्य स्क्रीनवर असल्यास २ सेकंदात दोनदा Back दाबल्याशिवाय अ‍ॅप बंद होऊ न देणे
+      const now = Date.now();
+      if (now - lastBackPress < 2000) {
+        return; // दोनदा लगेच दाबले तर बाहेर पडू देणे
+      }
+      lastBackPress = now;
+      pushGuardState();
+
+      // स्क्रीनवर छोटा मेसेज (Toast) दाखवणे
+      let toast = document.getElementById('rukhmai-back-toast');
+      if (!toast) {
+        toast = document.createElement('div');
+        toast.id = 'rukhmai-back-toast';
+        toast.textContent = 'अ‍ॅप बंद करण्यासाठी पुन्हा Back दाबा';
+        toast.style.cssText = 'position:fixed; bottom:24px; left:50%; transform:translateX(-50%); background:#0f172a; color:#fff; padding:8px 16px; border-radius:9999px; font-size:12px; font-weight:600; z-index:9999; box-shadow:0 4px 12px rgba(0,0,0,0.25);';
+        document.body.appendChild(toast);
+      }
+      toast.style.display = 'block';
+      setTimeout(() => { if (toast) toast.style.display = 'none'; }, 1900);
+    });
+  })();
+</script>
+<script>
   // 'high demand' एरर आल्यास आपोआप दुसऱ्या Gemini मॉडेलवर स्विच करून विश्लेषण पूर्ण करणारा कोड
   (function enableGeminiAutoFallback() {
     const origFetch = window.fetch.bind(window);
