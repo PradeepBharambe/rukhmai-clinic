@@ -1,4 +1,111 @@
 <script>
+  // ऑडिओ फाईलसोबत रुग्णाचे फोटो/इमेजेस (Multiple Images) जोडून AI विश्लेषण करण्यासाठी
+  (function enablePatientImageUploads() {
+    window.rukhmaiImageQueue = [];
+
+    function renderImagePreviewList() {
+      const box = document.getElementById('rukhmai-image-preview-list');
+      if (!box) return;
+      if (!window.rukhmaiImageQueue.length) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = window.rukhmaiImageQueue.map((item, idx) => `
+        <div style="position:relative; width:64px; height:64px; border-radius:10px; overflow:hidden; border:1px solid #99f6e4; flex-shrink:0;">
+          <img src="${item.previewUrl}" style="width:100%; height:100%; object-fit:cover;" />
+          <button type="button" onclick="window.removeRukhmaiImage(${idx})" style="position:absolute; top:2px; right:2px; background:rgba(225,29,72,0.9); color:#fff; border:none; border-radius:9999px; width:18px; height:18px; font-size:10px; font-weight:700; cursor:pointer; line-height:1;">✕</button>
+        </div>
+      `).join('');
+    }
+
+    window.removeRukhmaiImage = function(idx) {
+      if (window.rukhmaiImageQueue[idx]?.previewUrl) {
+        URL.revokeObjectURL(window.rukhmaiImageQueue[idx].previewUrl);
+      }
+      window.rukhmaiImageQueue.splice(idx, 1);
+      renderImagePreviewList();
+    };
+
+    function injectImageUploadBox() {
+      if (document.getElementById('rukhmai-image-upload-box')) return;
+      const audioInput = document.getElementById('audio-file-input');
+      if (!audioInput) return;
+      const audioCard = audioInput.closest('div');
+      if (!audioCard || !audioCard.parentElement) return;
+
+      const imgBox = document.createElement('div');
+      imgBox.id = 'rukhmai-image-upload-box';
+      imgBox.style.cssText = 'margin-top:12px; border:2px dashed #99f6e4; border-radius:12px; padding:12px; background:#f0fdfa; text-align:center;';
+      imgBox.innerHTML = `
+        <p style="font-size:12px; font-weight:700; color:#115e59; margin-bottom:6px;">🖼️ Patient Photos / Skin / Tongue / Reports (Optional)</p>
+        <input type="file" id="rukhmai-photo-input" accept="image/*" multiple style="display:none;" />
+        <button type="button" onclick="document.getElementById('rukhmai-photo-input').value=''; document.getElementById('rukhmai-photo-input').click();" style="background:#0f766e; color:#fff; font-size:12px; font-weight:700; padding:8px 16px; border-radius:10px; border:none; cursor:pointer; box-shadow:0 2px 4px rgba(0,0,0,0.1);">
+          📸 Select Photos / Images
+        </button>
+        <div id="rukhmai-image-preview-list" style="display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-top:10px;"></div>
+      `;
+      audioCard.parentElement.parentElement.appendChild(imgBox);
+
+      document.getElementById('rukhmai-photo-input').addEventListener('change', function(e) {
+        Array.from(e.target.files || []).forEach(file => {
+          window.rukhmaiImageQueue.push({
+            file: file,
+            name: file.name,
+            previewUrl: URL.createObjectURL(file)
+          });
+        });
+        renderImagePreviewList();
+      });
+    }
+
+    // Clear Form दाबल्यावर फोटोही साफ करणे
+    const origReset = window.resetCurrentCaseForm;
+    window.addEventListener('DOMContentLoaded', () => {
+      injectImageUploadBox();
+      if (typeof window.resetCurrentCaseForm === 'function' && !window._rukhmaiImgResetHooked) {
+        const oldFn = window.resetCurrentCaseForm;
+        window.resetCurrentCaseForm = function() {
+          oldFn();
+          window.rukhmaiImageQueue = [];
+          renderImagePreviewList();
+        };
+        window._rukhmaiImgResetHooked = true;
+      }
+    });
+
+    // Gemini API कॉलमध्ये निवडलेले फोटो आपोआप जोडणे
+    const origFetch = window.fetch.bind(window);
+    window.fetch = async function(url, options) {
+      const urlStr = typeof url === 'string' ? url : '';
+      if (urlStr.includes(':generateContent') && window.rukhmaiImageQueue.length > 0 && options && options.body) {
+        try {
+          const payload = JSON.parse(options.body);
+          const parts = payload?.contents?.[0]?.parts;
+          if (Array.isArray(parts)) {
+            parts.push({ text: `\n--- Attached Patient Photos (${window.rukhmaiImageQueue.length}) ---\nAnalyze these images carefully along with the audio and clinical notes.` });
+            for (const item of window.rukhmaiImageQueue) {
+              const b64 = await new Promise((res, rej) => {
+                const fr = new FileReader();
+                fr.onloadend = () => res(fr.result.split(',')[1]);
+                fr.onerror = rej;
+                fr.readAsDataURL(item.file);
+              });
+              parts.push({
+                inlineData: {
+                  mimeType: item.file.type || 'image/jpeg',
+                  data: b64
+                }
+              });
+            }
+            options = Object.assign({}, options, { body: JSON.stringify(payload) });
+          }
+        } catch (err) {}
+      }
+      return origFetch(url, options);
+    };
+  })();
+</script>
+<script>
   // विश्लेषणानंतर फक्त निवडलेले Rubrics रुग्णाच्या नावासह सेव्ह करण्यासाठी स्वतंत्र सेक्शन
   (function enableSavedRubricsVault() {
     const RUBRICS_KEY = 'rukhmai_saved_rubrics_vault_v1';
