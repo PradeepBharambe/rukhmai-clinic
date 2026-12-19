@@ -1,4 +1,38 @@
 <script>
+  // WhatsApp औषध सूचना बॉक्समधून औषधाचे नाव आणि LM Potency चे ऑप्शन्स लपवण्यासाठी
+  (function simplifyWhatsAppDosageBox() {
+    function cleanWaBox() {
+      const remInput = document.getElementById('wa-remedy-name');
+      const lmSelect = document.getElementById('wa-lm-potency');
+      if (remInput && remInput.parentElement) {
+        remInput.parentElement.style.display = 'none';
+      } else if (remInput) {
+        remInput.style.display = 'none';
+      }
+      if (lmSelect) lmSelect.style.display = 'none';
+
+      // LM Potency बटण आणि हेडिंग स्वच्छ करणे
+      document.querySelectorAll('button').forEach(btn => {
+        if ((btn.textContent || '').includes('LM Potency')) {
+          btn.style.display = 'none';
+        }
+      });
+      document.querySelectorAll('h4').forEach(h => {
+        if ((h.textContent || '').includes('Centesimal & LM Potency')) {
+          h.textContent = '💬 WhatsApp औषध घेण्याच्या सूचना';
+        }
+      });
+    }
+
+    const obs = new MutationObserver(cleanWaBox);
+    window.addEventListener('DOMContentLoaded', () => {
+      cleanWaBox();
+      obs.observe(document.body, { childList: true, subtree: true });
+    });
+    window.addEventListener('load', cleanWaBox);
+  })();
+</script>
+<script>
   // ऑडिओ फाईलसोबत रुग्णाचे फोटो/इमेजेस (Multiple Images) जोडून AI विश्लेषण करण्यासाठी
   (function enablePatientImageUploads() {
     window.rukhmaiImageQueue = [];
